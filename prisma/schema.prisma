@@ -19,6 +19,13 @@ model cliente {
   createdAt DateTime
 }
 
+model Producto {
+  id     Int    @id @default(autoincrement())
+  nombre String
+
+  @@map("productos")
+}
+
 model Rol {
   id       BigInt    @id @default(autoincrement()) @db.BigInt
   nombre   String    @unique @db.VarChar(30)

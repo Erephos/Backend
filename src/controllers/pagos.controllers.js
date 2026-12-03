@@ -1,5 +1,6 @@
 const {
-  createHandler,
+  crudHandlers,
+  partialData,
   requireBigIntId,
   requireDate,
   requireDecimal,
@@ -7,7 +8,7 @@ const {
   requireString,
 } = require("./helpers");
 
-exports.crear = createHandler("pago", (body) => {
+const buildData = (body) => {
   const data = {
     socioId: requireBigIntId(body, "socioId"),
     membresiaId: requireBigIntId(body, "membresiaId"),
@@ -38,4 +39,27 @@ exports.crear = createHandler("pago", (body) => {
   }
 
   return data;
-});
+};
+
+module.exports = crudHandlers(
+  "pago",
+  "bigint",
+  buildData,
+  (body) => partialData(body, {
+    socioId: (value, field) => requireBigIntId(value, field),
+    membresiaId: (value, field) => requireBigIntId(value, field),
+    monto: (value, field) => requireDecimal(value, field),
+    metodo: (value, field) => requireEnum(value, field, [
+      "EFECTIVO",
+      "TARJETA",
+      "TRANSFERENCIA",
+      "OTRO",
+    ]),
+    registradoPorId: (value, field) => requireBigIntId(value, field),
+    estado: (value, field) => requireEnum(value, field, ["REGISTRADO", "ANULADO"]),
+    fechaPago: (value, field) => requireDate(value, field),
+    anuladoPorId: (value, field) => value[field] === null ? null : requireBigIntId(value, field),
+    anuladoEn: (value, field) => value[field] === null ? null : requireDate(value, field),
+    motivoAnulacion: (value, field) => value[field] === null ? null : requireString(value, field, 200),
+  }),
+);

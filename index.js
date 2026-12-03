@@ -82,13 +82,27 @@ app.delete(
   validate(productoIdParamsSchema, "params"),
   productosController.eliminar,
 );
-app.post("/api/clientes", clientesController.crear);
-app.post("/api/roles", rolesController.crear);
-app.post("/api/usuarios", usuariosController.crear);
-app.post("/api/socios", sociosController.crear);
-app.post("/api/planes", planesController.crear);
-app.post("/api/membresias", membresiasController.crear);
-app.post("/api/pagos", pagosController.crear);
+
+function mountCrudRoutes(path, controller) {
+  app.get(`/api/${path}`, controller.listar);
+  app.get(`/api/${path}/:id`, controller.obtener);
+  app.post(`/api/${path}`, controller.crear);
+  if (controller.actualizar) {
+    app.put(`/api/${path}/:id`, controller.actualizar);
+  }
+  if (controller.actualizarParcial) {
+    app.patch(`/api/${path}/:id`, controller.actualizarParcial);
+  }
+  app.delete(`/api/${path}/:id`, controller.eliminar);
+}
+
+mountCrudRoutes("clientes", clientesController);
+mountCrudRoutes("roles", rolesController);
+mountCrudRoutes("usuarios", usuariosController);
+mountCrudRoutes("socios", sociosController);
+mountCrudRoutes("planes", planesController);
+mountCrudRoutes("membresias", membresiasController);
+mountCrudRoutes("pagos", pagosController);
 
 app.use((err, _req, res, next) => {
   if (res.headersSent) {

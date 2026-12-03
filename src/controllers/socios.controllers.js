@@ -1,3 +1,10 @@
-const { createHandler } = require("./helpers");
+const { createHandler, crudHandlers } = require("./helpers");
 
-exports.crear = createHandler("socio", () => ({}));
+const handlers = crudHandlers("socio", "bigint", () => ({}), () => ({}));
+
+module.exports = {
+  listar: handlers.listar,
+  obtener: handlers.obtener,
+  crear: createHandler("socio", () => ({})),
+  eliminar: handlers.eliminar,
+};

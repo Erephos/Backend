@@ -1,5 +1,14 @@
-const { createHandler, requireBigIntId } = require("./helpers");
+const { crudHandlers, partialData, requireBigIntId } = require("./helpers");
 
-exports.crear = createHandler("usuario", (body) => ({
+const buildData = (body) => ({
   rolId: requireBigIntId(body, "rolId"),
-}));
+});
+
+module.exports = crudHandlers(
+  "usuario",
+  "bigint",
+  buildData,
+  (body) => partialData(body, {
+    rolId: (value, field) => requireBigIntId(value, field),
+  }),
+);

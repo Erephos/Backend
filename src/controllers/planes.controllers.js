@@ -1,12 +1,13 @@
 const {
-  createHandler,
+  crudHandlers,
+  partialData,
   requireBoolean,
   requireDecimal,
   requireInteger,
   requireString,
 } = require("./helpers");
 
-exports.crear = createHandler("plan", (body) => {
+const buildData = (body) => {
   const data = {
     nombre: requireString(body, "nombre", 30),
     precio: requireDecimal(body, "precio"),
@@ -16,4 +17,16 @@ exports.crear = createHandler("plan", (body) => {
     data.activo = requireBoolean(body, "activo");
   }
   return data;
-});
+};
+
+module.exports = crudHandlers(
+  "plan",
+  "bigint",
+  buildData,
+  (body) => partialData(body, {
+    nombre: (value, field) => requireString(value, field, 30),
+    precio: (value, field) => requireDecimal(value, field),
+    duracionDias: (value, field) => requireInteger(value, field),
+    activo: (value, field) => requireBoolean(value, field),
+  }),
+);

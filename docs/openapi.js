@@ -23,7 +23,7 @@ const postEndpoint = (summary, properties, required) => ({
     }
 });
 
-module.exports = {
+const openapi = {
     openapi: '3.0.0',
     servers: [{ url: "/", description: "Servidor actual" }],
     info: {
@@ -32,15 +32,16 @@ module.exports = {
         description: 'API de ejercicios y administración de un gimnasio.',
     },
     tags: [
-        { name: "General", description: "Estado y salud de la API" },
-        { name: "Ejercicios", description: "Endpoints de ejercicios" },
+        { name: "GET", description: "Consultas de recursos" },
         { name: "POST", description: "Creación de registros" },
-        { name: "Productos", description: "Operaciones CRUD de productos" },
+        { name: "PUT", description: "Reemplazo de registros" },
+        { name: "DELETE", description: "Eliminación de registros" },
+        { name: "PATCH", description: "Actualización parcial de registros" },
     ],
     paths: {
         "/api/health": {
             get: {
-                tags: ["General"],
+                tags: ["GET"],
                 summary: "Comprueba que la API está disponible",
                 responses: {
                     200: {
@@ -56,7 +57,7 @@ module.exports = {
         },
         "/api/saludo": {
             get: {
-                tags: ["General"],
+                tags: ["GET"],
                 summary: 'Devuelve un saludo',
                 responses: { 
                     200: {
@@ -74,7 +75,7 @@ module.exports = {
         },
         "/api/yo": {
             get: {
-                tags: ["Ejercicios"], 
+                tags: ["GET"],
                 summary: 'Devuelve nombre y carrera',
                 responses: {
                     200: {
@@ -93,7 +94,7 @@ module.exports = {
         },
         "/api/edad/{anio}": {
             get: {
-                tags: ["Ejercicios"],
+                tags: ["GET"],
                 summary: 'Devuelve edad de una persona según su año de nacimiento',
                 parameters: [
                     {
@@ -133,7 +134,7 @@ module.exports = {
         },
         "/api/productos": {
             get: {
-                tags: ["Productos"],
+                tags: ["GET"],
                 summary: "Lista todos los productos",
                 responses: {
                     "200": {
@@ -193,7 +194,7 @@ module.exports = {
                 description: "ID entero positivo del producto"
             }],
             get: {
-                tags: ["Productos"],
+                tags: ["GET"],
                 summary: "Obtiene un producto",
                 responses: {
                     "200": {
@@ -209,7 +210,7 @@ module.exports = {
                 }
             },
             put: {
-                tags: ["Productos"],
+                tags: ["PUT"],
                 summary: "Reemplaza todos los campos del producto",
                 requestBody: {
                     required: true,
@@ -226,7 +227,7 @@ module.exports = {
                 }
             },
             patch: {
-                tags: ["Productos"],
+                tags: ["PATCH"],
                 summary: "Actualiza uno o más campos del producto",
                 requestBody: {
                     required: true,
@@ -244,7 +245,7 @@ module.exports = {
                 }
             },
             delete: {
-                tags: ["Productos"],
+                tags: ["DELETE"],
                 summary: "Elimina un producto",
                 responses: {
                     "204": { description: "Producto eliminado" },
@@ -351,3 +352,137 @@ module.exports = {
         }
     }
 };
+
+const resourceRoutes = [
+    { path: "clientes", singular: "Cliente", idType: "integer" },
+    { path: "roles", singular: "Rol", idType: "string" },
+    { path: "usuarios", singular: "Usuario", idType: "string" },
+    { path: "socios", singular: "Socio", idType: "string", readOnly: true },
+    { path: "planes", singular: "Plan", idType: "string" },
+    { path: "membresias", singular: "Membresia", idType: "string" },
+    { path: "pagos", singular: "Pago", idType: "string" },
+];
+
+for (const resource of resourceRoutes) {
+    const collectionPath = `/api/${resource.path}`;
+    const itemPath = `${collectionPath}/{id}`;
+    const collection = openapi.paths[collectionPath];
+    const requestSchema = collection.post.requestBody.content["application/json"].schema;
+    const schemaName = `${resource.singular}Resource`;
+    const inputSchemaName = `${resource.singular}Input`;
+    const properties = requestSchema.properties || {};
+
+    openapi.components.schemas[schemaName] = {
+        type: "object",
+        properties: {
+            id: { type: resource.idType },
+            ...properties,
+        },
+    };
+    openapi.components.schemas[inputSchemaName] = {
+        type: "object",
+        required: requestSchema.required || [],
+        additionalProperties: false,
+        properties,
+    };
+
+    collection.get = {
+        tags: ["GET"],
+        summary: `Lista ${resource.path}`,
+        responses: {
+            "200": {
+                description: "Registros encontrados",
+                content: {
+                    "application/json": {
+                        schema: {
+                            type: "array",
+                            items: { $ref: `#/components/schemas/${schemaName}` },
+                        },
+                    },
+                },
+            },
+        },
+    };
+
+    const itemOperations = {
+        parameters: [{
+            name: "id",
+            in: "path",
+            required: true,
+            schema: resource.idType === "string"
+                ? { type: "string", pattern: "^[1-9][0-9]*$" }
+                : { type: "integer", minimum: 1 },
+        }],
+        get: {
+            tags: ["GET"],
+            summary: `Obtiene un registro de ${resource.path}`,
+            responses: {
+                "200": {
+                    description: "Registro encontrado",
+                    content: {
+                        "application/json": {
+                            schema: { $ref: `#/components/schemas/${schemaName}` },
+                        },
+                    },
+                },
+                "400": { description: "ID inválido" },
+                "404": { description: "Registro no encontrado" },
+            },
+        },
+        delete: {
+            tags: ["DELETE"],
+            summary: `Elimina un registro de ${resource.path}`,
+            responses: {
+                "204": { description: "Registro eliminado" },
+                "400": { description: "ID inválido o el registro tiene relaciones" },
+                "404": { description: "Registro no encontrado" },
+            },
+        },
+    };
+
+    if (!resource.readOnly) {
+        itemOperations.put = {
+            tags: ["PUT"],
+            summary: `Reemplaza un registro de ${resource.path}`,
+            requestBody: {
+                required: true,
+                content: {
+                    "application/json": {
+                        schema: { $ref: `#/components/schemas/${inputSchemaName}` },
+                    },
+                },
+            },
+            responses: {
+                "200": { description: "Registro actualizado" },
+                "400": { description: "Datos de entrada inválidos" },
+                "404": { description: "Registro no encontrado" },
+            },
+        };
+        itemOperations.patch = {
+            tags: ["PATCH"],
+            summary: `Actualiza parcialmente un registro de ${resource.path}`,
+            requestBody: {
+                required: true,
+                content: {
+                    "application/json": {
+                        schema: {
+                            type: "object",
+                            minProperties: 1,
+                            additionalProperties: false,
+                            properties,
+                        },
+                    },
+                },
+            },
+            responses: {
+                "200": { description: "Registro actualizado" },
+                "400": { description: "Datos de entrada inválidos" },
+                "404": { description: "Registro no encontrado" },
+            },
+        };
+    }
+
+    openapi.paths[itemPath] = itemOperations;
+}
+
+module.exports = openapi;

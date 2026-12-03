@@ -12,9 +12,26 @@ const sociosController = require("./src/controllers/socios.controllers");
 const planesController = require("./src/controllers/planes.controllers");
 const membresiasController = require("./src/controllers/membresias.controllers");
 const pagosController = require("./src/controllers/pagos.controllers");
+const validate = require("./src/middleware/validate");
+const {
+  productoCreateSchema,
+  productoIdParamsSchema,
+  productoPatchSchema,
+  productoSchema,
+} = require("./src/schemas/producto.schema");
 
 app.use(express.json());
-app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(openapi));
+app.use(
+  "/api-docs",
+  swaggerUi.serve,
+  swaggerUi.setup(openapi, {
+    swaggerOptions: { tryItOutEnabled: true },
+  }),
+);
+
+app.get("/api/health", (_req, res) => {
+  res.json({ estado: "ok" });
+});
 
 app.get("/api/saludo", (req, res) => {
   res.json({ mensaje: "Hola desde mi API" });
@@ -37,7 +54,34 @@ app.get("/api/edad/:anio", (req, res) => {
 });
 
 //nivel 3
-app.post("/api/productos", productosController.crear);
+app.get("/api/productos", productosController.listar);
+app.get(
+  "/api/productos/:id",
+  validate(productoIdParamsSchema, "params"),
+  productosController.obtener,
+);
+app.post(
+  "/api/productos",
+  validate(productoCreateSchema),
+  productosController.crear,
+);
+app.put(
+  "/api/productos/:id",
+  validate(productoIdParamsSchema, "params"),
+  validate(productoSchema),
+  productosController.actualizar,
+);
+app.patch(
+  "/api/productos/:id",
+  validate(productoIdParamsSchema, "params"),
+  validate(productoPatchSchema),
+  productosController.actualizarParcial,
+);
+app.delete(
+  "/api/productos/:id",
+  validate(productoIdParamsSchema, "params"),
+  productosController.eliminar,
+);
 app.post("/api/clientes", clientesController.crear);
 app.post("/api/roles", rolesController.crear);
 app.post("/api/usuarios", usuariosController.crear);
@@ -45,5 +89,27 @@ app.post("/api/socios", sociosController.crear);
 app.post("/api/planes", planesController.crear);
 app.post("/api/membresias", membresiasController.crear);
 app.post("/api/pagos", pagosController.crear);
+
+app.use((err, _req, res, next) => {
+  if (res.headersSent) {
+    return next(err);
+  }
+
+  if (err.type === "entity.parse.failed") {
+    return res.status(400).json({ error: "El cuerpo debe contener JSON válido." });
+  }
+  if (err.code === "P2002") {
+    return res.status(409).json({ error: "Ya existe un registro con esos datos." });
+  }
+  if (err.code === "P2025") {
+    return res.status(404).json({ error: "Registro no encontrado." });
+  }
+  if (err.code === "P2003") {
+    return res.status(400).json({ error: "Una referencia no corresponde a un registro existente." });
+  }
+
+  console.error(err);
+  return res.status(500).json({ error: "Error interno del servidor." });
+});
 
 app.listen(PORT, () => console.log("API lista"));

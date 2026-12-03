@@ -3,12 +3,21 @@
 import "dotenv/config";
 import { defineConfig } from "prisma/config";
 
+const databaseUrl =
+  process.env["DATABASE_URL_UNPOOLED"] ?? process.env["DATABASE_URL"];
+
+if (!databaseUrl) {
+  throw new Error(
+    "Falta DATABASE_URL. Copia .env.example a .env y configura una URL real de PostgreSQL antes de ejecutar migraciones.",
+  );
+}
+
 export default defineConfig({
   schema: "prisma/schema.prisma",
   migrations: {
     path: "prisma/migrations",
   },
   datasource: {
-    url: process.env["DATABASE_URL_UNPOOLED"] ?? process.env["DATABASE_URL"],
+    url: databaseUrl,
   },
 });

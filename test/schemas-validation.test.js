@@ -1,0 +1,137 @@
+const assert = require("node:assert/strict");
+const test = require("node:test");
+
+process.env.DATABASE_URL =
+  process.env.DATABASE_URL || "postgresql://test:test@localhost:5432/test";
+
+const validate = require("../src/middleware/validate");
+const producto = require("../src/schemas/producto.schema");
+const cliente = require("../src/schemas/cliente.schema");
+const rol = require("../src/schemas/rol.schema");
+const usuario = require("../src/schemas/usuario.schema");
+const socio = require("../src/schemas/socio.schema");
+const plan = require("../src/schemas/plan.schema");
+const membresia = require("../src/schemas/membresia.schema");
+const pago = require("../src/schemas/pago.schema");
+const { paginationQuerySchema } = require("../src/schemas/common.schema");
+const { createListHandler, parseListQuery } = require("../src/controllers/helpers");
+
+function response() {
+  return {
+    statusCode: undefined,
+    body: undefined,
+    status(code) {
+      this.statusCode = code;
+      return this;
+    },
+    json(body) {
+      this.body = body;
+      return this;
+    },
+  };
+}
+
+test("product schemas handle create defaults, full updates, and nonempty patches", () => {
+  const created = producto.create.safeParse({ nombre: "  Teclado  " });
+  assert.equal(created.success, true);
+  assert.deepEqual(created.data, { nombre: "Teclado" });
+  assert.equal(producto.update.safeParse({ nombre: "Teclado" }).success, false);
+  assert.equal(producto.patch.safeParse({ stock: 5 }).success, true);
+  assert.equal(producto.patch.safeParse({}).success, false);
+  assert.equal(producto.patch.safeParse({ stock: -1 }).success, false);
+  assert.equal(producto.idParams.safeParse({ id: "9007199254740992" }).success, false);
+});
+
+test("resource schemas validate and convert Prisma-facing values", () => {
+  assert.ok(cliente.create.parse({
+    nombre: "Ana",
+    fecha: "2026-12-03",
+    createdAt: "2026-12-03T08:30:00.000Z",
+  }).fecha instanceof Date);
+  assert.equal(rol.create.parse({ nombre: "ADMIN" }).nombre, "ADMIN");
+  assert.equal(usuario.create.parse({ rolId: "12" }).rolId, 12n);
+  assert.equal(socio.create.parse({}).constructor, Object);
+  assert.equal(plan.create.parse({
+    nombre: "Mensual",
+    precio: 29.99,
+    duracionDias: 30,
+  }).precio, "29.99");
+  assert.equal(membresia.create.parse({
+    socioId: "1",
+    planId: "2",
+    fechaInicio: "2026-12-03",
+    fechaFin: "2027-01-02",
+    precioPagado: "29.99",
+  }).planId, 2n);
+});
+
+test("payment schemas reserve cancellation fields for the cancellation operation", () => {
+  const input = {
+    socioId: "1",
+    membresiaId: "2",
+    monto: "30.00",
+    metodo: "EFECTIVO",
+    registradoPorId: "3",
+  };
+  assert.equal(pago.create.parse(input).socioId, 1n);
+  assert.equal(pago.create.safeParse({ ...input, estado: "ANULADO" }).success, false);
+  assert.equal(pago.patch.safeParse({ motivoAnulacion: "ajuste" }).success, false);
+  assert.equal(pago.anulacion.safeParse({ anuladoPorId: "4" }).success, false);
+  assert.equal(pago.anulacion.safeParse({
+    anuladoPorId: "4",
+    motivoAnulacion: "Pago duplicado",
+  }).data.anuladoPorId, 4n);
+});
+
+test("validation middleware returns structured details and stores parsed data", () => {
+  const middleware = validate(producto.create);
+  const invalidResponse = response();
+  middleware(
+    { body: { nombre: " " } },
+    invalidResponse,
+    () => assert.fail("Invalid data must not continue"),
+  );
+  assert.equal(invalidResponse.statusCode, 400);
+  assert.equal(invalidResponse.body.details[0].field, "nombre");
+
+  const request = { body: { nombre: "  Teclado  " } };
+  middleware(request, {}, (error) => assert.ifError(error));
+  assert.deepEqual(request.body, { nombre: "Teclado" });
+});
+
+test("pagination schema and handler reject invalid values and return an envelope", async () => {
+  assert.equal(paginationQuerySchema.safeParse({ page: "2", limit: "10" }).success, true);
+  assert.equal(paginationQuerySchema.safeParse({ limit: "101" }).success, false);
+  assert.deepEqual(parseListQuery({ page: "2", limit: "10" }), {
+    page: 2,
+    limit: 10,
+    skip: 10,
+  });
+
+  let findManyArgs;
+  const handler = createListHandler({
+    producto: {
+      findMany: async (args) => {
+        findManyArgs = args;
+        return [{ id: 8n, nombre: "Teclado" }];
+      },
+      count: async () => 21,
+    },
+  }, "producto");
+  const res = response();
+
+  await handler({ query: { page: "2", limit: "10" } }, res, assert.fail);
+
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(res.body, {
+    data: [{ id: "8", nombre: "Teclado" }],
+    page: 2,
+    limit: 10,
+    total: 21,
+  });
+  assert.deepEqual(findManyArgs, {
+    skip: 10,
+    take: 10,
+    orderBy: { id: "asc" },
+  });
+});

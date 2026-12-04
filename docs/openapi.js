@@ -55,6 +55,16 @@ const openapi = {
                 }
             }
         },
+        "/api/ready": {
+            get: {
+                tags: ["GET"],
+                summary: "Comprueba que la API y la base de datos están disponibles",
+                responses: {
+                    "200": { description: "La base de datos está disponible" },
+                    "503": { description: "La base de datos no está disponible" },
+                },
+            },
+        },
         "/api/saludo": {
             get: {
                 tags: ["GET"],
@@ -135,15 +145,26 @@ const openapi = {
         "/api/productos": {
             get: {
                 tags: ["GET"],
-                summary: "Lista todos los productos",
+                summary: "Lista productos paginados",
+                parameters: [
+                    {
+                        name: "page",
+                        in: "query",
+                        schema: { type: "integer", minimum: 1, default: 1 },
+                    },
+                    {
+                        name: "limit",
+                        in: "query",
+                        schema: { type: "integer", minimum: 1, maximum: 100, default: 20 },
+                    },
+                ],
                 responses: {
                     "200": {
-                        description: "Productos encontrados",
+                        description: "Página de productos",
                         content: {
                             "application/json": {
                                 schema: {
-                                    type: "array",
-                                    items: { $ref: "#/components/schemas/Producto" }
+                                    $ref: "#/components/schemas/PaginatedProductos",
                                 }
                             }
                         }
@@ -285,15 +306,24 @@ const openapi = {
             monto: { type: "number", format: "double", example: 29.99 },
             metodo: { type: "string", enum: ["EFECTIVO", "TARJETA", "TRANSFERENCIA", "OTRO"] },
             registradoPorId: { type: "string", example: "1", description: "ID de un usuario existente" },
-            estado: { type: "string", enum: ["REGISTRADO", "ANULADO"] },
             fechaPago: { type: "string", format: "date-time" },
-            anuladoPorId: { type: "string", example: "1" },
-            anuladoEn: { type: "string", format: "date-time" },
-            motivoAnulacion: { type: "string", maxLength: 200 }
         }, ["socioId", "membresiaId", "monto", "metodo", "registradoPorId"])
     },
     components: {
         schemas: {
+            PaginatedProductos: {
+                type: "object",
+                required: ["data", "page", "limit", "total"],
+                properties: {
+                    data: {
+                        type: "array",
+                        items: { $ref: "#/components/schemas/Producto" },
+                    },
+                    page: { type: "integer", minimum: 1, example: 1 },
+                    limit: { type: "integer", minimum: 1, maximum: 100, example: 20 },
+                    total: { type: "integer", minimum: 0, example: 42 },
+                },
+            },
             Producto: {
                 type: "object",
                 properties: {
@@ -360,7 +390,17 @@ const resourceRoutes = [
     { path: "socios", singular: "Socio", idType: "string", readOnly: true },
     { path: "planes", singular: "Plan", idType: "string" },
     { path: "membresias", singular: "Membresia", idType: "string" },
-    { path: "pagos", singular: "Pago", idType: "string" },
+    {
+        path: "pagos",
+        singular: "Pago",
+        idType: "string",
+        responseProperties: {
+            estado: { type: "string", enum: ["REGISTRADO", "ANULADO"] },
+            anuladoPorId: { type: "string", nullable: true },
+            anuladoEn: { type: "string", format: "date-time", nullable: true },
+            motivoAnulacion: { type: "string", maxLength: 200, nullable: true },
+        },
+    },
 ];
 
 for (const resource of resourceRoutes) {
@@ -377,6 +417,7 @@ for (const resource of resourceRoutes) {
         properties: {
             id: { type: resource.idType },
             ...properties,
+            ...(resource.responseProperties || {}),
         },
     };
     openapi.components.schemas[inputSchemaName] = {
@@ -388,15 +429,36 @@ for (const resource of resourceRoutes) {
 
     collection.get = {
         tags: ["GET"],
-        summary: `Lista ${resource.path}`,
+        summary: `Lista ${resource.path} paginados`,
+        parameters: [
+            {
+                name: "page",
+                in: "query",
+                schema: { type: "integer", minimum: 1, default: 1 },
+            },
+            {
+                name: "limit",
+                in: "query",
+                schema: { type: "integer", minimum: 1, maximum: 100, default: 20 },
+            },
+        ],
         responses: {
             "200": {
-                description: "Registros encontrados",
+                description: "Página de registros",
                 content: {
                     "application/json": {
                         schema: {
-                            type: "array",
-                            items: { $ref: `#/components/schemas/${schemaName}` },
+                            type: "object",
+                            required: ["data", "page", "limit", "total"],
+                            properties: {
+                                data: {
+                                    type: "array",
+                                    items: { $ref: `#/components/schemas/${schemaName}` },
+                                },
+                                page: { type: "integer", minimum: 1 },
+                                limit: { type: "integer", minimum: 1, maximum: 100 },
+                                total: { type: "integer", minimum: 0 },
+                            },
                         },
                     },
                 },
@@ -484,5 +546,40 @@ for (const resource of resourceRoutes) {
 
     openapi.paths[itemPath] = itemOperations;
 }
+
+openapi.paths["/api/pagos/{id}/anular"] = {
+    post: {
+        tags: ["POST"],
+        summary: "Anula un pago registrado",
+        parameters: [{
+            name: "id",
+            in: "path",
+            required: true,
+            schema: { type: "string", pattern: "^[1-9][0-9]*$" },
+        }],
+        requestBody: {
+            required: true,
+            content: {
+                "application/json": {
+                    schema: {
+                        type: "object",
+                        required: ["anuladoPorId", "motivoAnulacion"],
+                        additionalProperties: false,
+                        properties: {
+                            anuladoPorId: { type: "string", example: "1" },
+                            motivoAnulacion: { type: "string", minLength: 1, maxLength: 200 },
+                        },
+                    },
+                },
+            },
+        },
+        responses: {
+            "200": { description: "Pago anulado" },
+            "400": { description: "ID o datos de anulación inválidos" },
+            "404": { description: "Pago no encontrado" },
+            "409": { description: "El pago ya está anulado" },
+        },
+    },
+};
 
 module.exports = openapi;

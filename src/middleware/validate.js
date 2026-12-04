@@ -1,6 +1,7 @@
 function validate(schema, target = "body") {
   return (req, res, next) => {
-    const result = schema.safeParse(req[target]);
+    const input = target === "body" ? (req.body ?? {}) : req[target];
+    const result = schema.safeParse(input);
 
     if (!result.success) {
       return res.status(400).json({
@@ -12,7 +13,9 @@ function validate(schema, target = "body") {
       });
     }
 
-    req[target] = result.data;
+    if (target !== "query") {
+      req[target] = result.data;
+    }
     return next();
   };
 }

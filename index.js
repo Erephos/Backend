@@ -4,7 +4,8 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 const swaggerUi = require("swagger-ui-express");
 const openapi = require("./docs/openapi.js")
-const productosController = require("./src/controllers/productos.controllers");
+const prisma = require("./src/lib/prisma");
+const productosRoutes = require("./src/routes/productos.routes");
 const clientesController = require("./src/controllers/clientes.controllers");
 const rolesController = require("./src/controllers/roles.controllers");
 const usuariosController = require("./src/controllers/usuarios.controllers");
@@ -13,12 +14,14 @@ const planesController = require("./src/controllers/planes.controllers");
 const membresiasController = require("./src/controllers/membresias.controllers");
 const pagosController = require("./src/controllers/pagos.controllers");
 const validate = require("./src/middleware/validate");
-const {
-  productoCreateSchema,
-  productoIdParamsSchema,
-  productoPatchSchema,
-  productoSchema,
-} = require("./src/schemas/producto.schema");
+const clienteSchemas = require("./src/schemas/cliente.schema");
+const rolSchemas = require("./src/schemas/rol.schema");
+const usuarioSchemas = require("./src/schemas/usuario.schema");
+const socioSchemas = require("./src/schemas/socio.schema");
+const planSchemas = require("./src/schemas/plan.schema");
+const membresiaSchemas = require("./src/schemas/membresia.schema");
+const pagoSchemas = require("./src/schemas/pago.schema");
+const { paginationQuerySchema } = require("./src/schemas/common.schema");
 
 app.use(express.json());
 app.use(
@@ -31,6 +34,16 @@ app.use(
 
 app.get("/api/health", (_req, res) => {
   res.json({ estado: "ok" });
+});
+
+app.get("/api/ready", async (_req, res) => {
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    return res.status(200).json({ estado: "disponible" });
+  } catch (err) {
+    console.error("Database readiness check failed:", err);
+    return res.status(503).json({ estado: "no disponible" });
+  }
 });
 
 app.get("/api/saludo", (req, res) => {
@@ -53,56 +66,54 @@ app.get("/api/edad/:anio", (req, res) => {
     res.json({ anionacimiento: anio, edad: anioActual - anio});
 });
 
-//nivel 3
-app.get("/api/productos", productosController.listar);
-app.get(
-  "/api/productos/:id",
-  validate(productoIdParamsSchema, "params"),
-  productosController.obtener,
-);
-app.post(
-  "/api/productos",
-  validate(productoCreateSchema),
-  productosController.crear,
-);
-app.put(
-  "/api/productos/:id",
-  validate(productoIdParamsSchema, "params"),
-  validate(productoSchema),
-  productosController.actualizar,
-);
-app.patch(
-  "/api/productos/:id",
-  validate(productoIdParamsSchema, "params"),
-  validate(productoPatchSchema),
-  productosController.actualizarParcial,
-);
-app.delete(
-  "/api/productos/:id",
-  validate(productoIdParamsSchema, "params"),
-  productosController.eliminar,
-);
-
-function mountCrudRoutes(path, controller) {
-  app.get(`/api/${path}`, controller.listar);
-  app.get(`/api/${path}/:id`, controller.obtener);
-  app.post(`/api/${path}`, controller.crear);
+function mountCrudRoutes(path, controller, schemas) {
+  app.get(`/api/${path}`, validate(paginationQuerySchema, "query"), controller.listar);
+  app.get(
+    `/api/${path}/:id`,
+    validate(schemas.idParams, "params"),
+    controller.obtener,
+  );
+  app.post(`/api/${path}`, validate(schemas.create), controller.crear);
   if (controller.actualizar) {
-    app.put(`/api/${path}/:id`, controller.actualizar);
+    app.put(
+      `/api/${path}/:id`,
+      validate(schemas.idParams, "params"),
+      validate(schemas.update),
+      controller.actualizar,
+    );
   }
   if (controller.actualizarParcial) {
-    app.patch(`/api/${path}/:id`, controller.actualizarParcial);
+    app.patch(
+      `/api/${path}/:id`,
+      validate(schemas.idParams, "params"),
+      validate(schemas.patch),
+      controller.actualizarParcial,
+    );
   }
-  app.delete(`/api/${path}/:id`, controller.eliminar);
+  if (controller.eliminar) {
+    app.delete(
+      `/api/${path}/:id`,
+      validate(schemas.idParams, "params"),
+      controller.eliminar,
+    );
+  }
 }
 
-mountCrudRoutes("clientes", clientesController);
-mountCrudRoutes("roles", rolesController);
-mountCrudRoutes("usuarios", usuariosController);
-mountCrudRoutes("socios", sociosController);
-mountCrudRoutes("planes", planesController);
-mountCrudRoutes("membresias", membresiasController);
-mountCrudRoutes("pagos", pagosController);
+//nivel 3
+app.use("/api/productos", productosRoutes);
+mountCrudRoutes("clientes", clientesController, clienteSchemas);
+mountCrudRoutes("roles", rolesController, rolSchemas);
+mountCrudRoutes("usuarios", usuariosController, usuarioSchemas);
+mountCrudRoutes("socios", sociosController, socioSchemas);
+mountCrudRoutes("planes", planesController, planSchemas);
+mountCrudRoutes("membresias", membresiasController, membresiaSchemas);
+app.post(
+  "/api/pagos/:id/anular",
+  validate(pagoSchemas.idParams, "params"),
+  validate(pagoSchemas.anulacion),
+  pagosController.anular,
+);
+mountCrudRoutes("pagos", pagosController, pagoSchemas);
 
 app.use((err, _req, res, next) => {
   if (res.headersSent) {

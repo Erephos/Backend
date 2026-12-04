@@ -19,3 +19,24 @@ test("Swagger groups endpoint operations by HTTP method", () => {
     assert.ok(counts[method] >= 5, `Expected at least five ${method.toUpperCase()} endpoints`);
   }
 });
+
+test("Swagger documents paginated lists and dedicated payment cancellation", () => {
+  const productos = openapi.paths["/api/productos"].get;
+  assert.deepEqual(productos.parameters.map((parameter) => parameter.name), ["page", "limit"]);
+  assert.deepEqual(
+    productos.responses["200"].content["application/json"].schema,
+    { $ref: "#/components/schemas/PaginatedProductos" },
+  );
+  assert.ok(openapi.paths["/api/ready"].get.responses["503"]);
+
+  const cancellation = openapi.paths["/api/pagos/{id}/anular"].post;
+  assert.deepEqual(cancellation.requestBody.content["application/json"].schema.required, [
+    "anuladoPorId",
+    "motivoAnulacion",
+  ]);
+  assert.equal(openapi.components.schemas.PagoInput.properties.estado, undefined);
+  assert.deepEqual(openapi.components.schemas.PagoResource.properties.estado.enum, [
+    "REGISTRADO",
+    "ANULADO",
+  ]);
+});

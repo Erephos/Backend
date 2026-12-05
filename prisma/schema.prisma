@@ -47,6 +47,16 @@ model Usuario {
   @@map("usuarios")
 }
 
+model Cuenta {
+  id       BigInt @id @default(autoincrement()) @db.BigInt
+  nombre   String
+  email    String @unique @db.VarChar(320)
+  password String
+  rol      String @default("usuario") @db.VarChar(30)
+
+  @@map("cuentas")
+}
+
 model Socio {
   id         BigInt      @id @default(autoincrement()) @db.BigInt
   pagos      Pago[]

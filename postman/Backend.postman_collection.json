@@ -1,0 +1,376 @@
+{
+  "info": {
+    "_postman_id": "c1b2f3a4-5d6e-4789-a012-3456789abcde",
+    "name": "Backend - insertar 5 registros por tabla",
+    "description": "Ejecuta esta colección con el archivo seed-5-rows.postman-data.json en Collection Runner, con 5 iteraciones y en orden. Requiere la API en http://localhost:3000 y JWT_SECRET configurado. Registra una cuenta por iteración y usa su token para las solicitudes protegidas.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{authToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000"
+    }
+  ],
+  "item": [
+    {
+      "name": "Cuentas",
+      "item": [
+        {
+          "name": "Registrar cuenta y guardar token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Cuenta creada', function () { pm.response.to.have.status(201); });",
+                  "pm.collectionVariables.set('authToken', pm.response.json().token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"{{clienteNombre}}\",\n  \"email\": \"postman-{{$guid}}@example.test\",\n  \"password\": \"Temporal-Postman-2026!\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/registro"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Clientes",
+      "item": [
+        {
+          "name": "Crear cliente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Cliente creado', function () { pm.response.to.have.status(201); });",
+                  "pm.collectionVariables.set('cliente' + (pm.info.iteration + 1), String(pm.response.json().id));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"{{clienteNombre}}\",\n  \"fecha\": \"{{clienteFecha}}\",\n  \"createdAt\": \"{{clienteCreatedAt}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/clientes"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Productos",
+      "item": [
+        {
+          "name": "Crear producto",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Producto creado', function () { pm.response.to.have.status(201); });",
+                  "pm.collectionVariables.set('producto' + (pm.info.iteration + 1), String(pm.response.json().id));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"{{productoNombre}}\",\n  \"precio\": {{productoPrecio}},\n  \"stock\": {{productoStock}}\n}"
+            },
+            "url": "{{baseUrl}}/api/productos"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Roles",
+      "item": [
+        {
+          "name": "Crear rol",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Rol creado', function () { pm.response.to.have.status(201); });",
+                  "pm.collectionVariables.set('rol' + (pm.info.iteration + 1), String(pm.response.json().id));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"{{rolNombre}}-{{$timestamp}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/roles"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Usuarios",
+      "item": [
+        {
+          "name": "Crear usuario",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const id = pm.collectionVariables.get('rol' + (pm.info.iteration + 1));",
+                  "if (!id) throw new Error('No se encontró el rol de esta iteración. Ejecuta la colección en orden.');",
+                  "pm.variables.set('rolId', id);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Usuario creado', function () { pm.response.to.have.status(201); });",
+                  "pm.collectionVariables.set('usuario' + (pm.info.iteration + 1), String(pm.response.json().id));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rolId\": \"{{rolId}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/usuarios"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Socios",
+      "item": [
+        {
+          "name": "Crear socio",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Socio creado', function () { pm.response.to.have.status(201); });",
+                  "pm.collectionVariables.set('socio' + (pm.info.iteration + 1), String(pm.response.json().id));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            },
+            "url": "{{baseUrl}}/api/socios"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Planes",
+      "item": [
+        {
+          "name": "Crear plan",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Plan creado', function () { pm.response.to.have.status(201); });",
+                  "pm.collectionVariables.set('plan' + (pm.info.iteration + 1), String(pm.response.json().id));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"{{planNombre}}-{{$timestamp}}\",\n  \"precio\": \"{{planPrecio}}\",\n  \"duracionDias\": {{planDuracionDias}},\n  \"activo\": true\n}"
+            },
+            "url": "{{baseUrl}}/api/planes"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Membresías",
+      "item": [
+        {
+          "name": "Crear membresía",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const i = pm.info.iteration + 1;",
+                  "const socioId = pm.collectionVariables.get('socio' + i);",
+                  "const planId = pm.collectionVariables.get('plan' + i);",
+                  "if (!socioId || !planId) throw new Error('Falta el socio o plan de esta iteración. Ejecuta la colección en orden.');",
+                  "pm.variables.set('socioId', socioId);",
+                  "pm.variables.set('planId', planId);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Membresía creada', function () { pm.response.to.have.status(201); });",
+                  "pm.collectionVariables.set('membresia' + (pm.info.iteration + 1), String(pm.response.json().id));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"socioId\": \"{{socioId}}\",\n  \"planId\": \"{{planId}}\",\n  \"fechaInicio\": \"{{membresiaFechaInicio}}\",\n  \"fechaFin\": \"{{membresiaFechaFin}}\",\n  \"precioPagado\": \"{{membresiaPrecioPagado}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/membresias"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Pagos",
+      "item": [
+        {
+          "name": "Crear pago",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const i = pm.info.iteration + 1;",
+                  "const socioId = pm.collectionVariables.get('socio' + i);",
+                  "const membresiaId = pm.collectionVariables.get('membresia' + i);",
+                  "const usuarioId = pm.collectionVariables.get('usuario' + i);",
+                  "if (!socioId || !membresiaId || !usuarioId) throw new Error('Falta una relación de esta iteración. Ejecuta la colección en orden.');",
+                  "pm.variables.set('socioId', socioId);",
+                  "pm.variables.set('membresiaId', membresiaId);",
+                  "pm.variables.set('usuarioId', usuarioId);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Pago creado', function () { pm.response.to.have.status(201); });",
+                  "pm.collectionVariables.set('pago' + (pm.info.iteration + 1), String(pm.response.json().id));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"socioId\": \"{{socioId}}\",\n  \"membresiaId\": \"{{membresiaId}}\",\n  \"monto\": \"{{pagoMonto}}\",\n  \"metodo\": \"{{pagoMetodo}}\",\n  \"registradoPorId\": \"{{usuarioId}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/pagos"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -39,4 +39,11 @@ test("Swagger documents paginated lists and dedicated payment cancellation", () 
     "REGISTRADO",
     "ANULADO",
   ]);
+  assert.equal(openapi.paths["/api/productos"].get.security, undefined);
+  assert.deepEqual(openapi.paths["/api/productos"].post.security, [{ bearerAuth: [] }]);
+  assert.deepEqual(openapi.paths["/api/productos/{id}"].delete.responses["403"], {
+    description: "Se requieren permisos de administrador",
+  });
+  assert.equal(openapi.paths["/api/auth/login"].post.security, undefined);
+  assert.equal(openapi.components.securitySchemes.bearerAuth.bearerFormat, "JWT");
 });

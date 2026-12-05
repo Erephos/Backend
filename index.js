@@ -5,6 +5,10 @@ const PORT = process.env.PORT || 3000;
 const swaggerUi = require("swagger-ui-express");
 const openapi = require("./docs/openapi.js")
 const prisma = require("./src/lib/prisma");
+const authRoutes = require("./src/routes/auth.routes");
+const authMiddleware = require("./src/middleware/auth");
+const soloAdmin = require("./src/middleware/solo-admin");
+const calcularEdadPorAnio = require("./src/lib/edad");
 const productosRoutes = require("./src/routes/productos.routes");
 const clientesController = require("./src/controllers/clientes.controllers");
 const rolesController = require("./src/controllers/roles.controllers");
@@ -31,6 +35,7 @@ app.use(
     swaggerOptions: { tryItOutEnabled: true },
   }),
 );
+app.use("/api/auth", authRoutes);
 
 app.get("/api/health", (_req, res) => {
   res.json({ estado: "ok" });
@@ -57,14 +62,15 @@ app.get("/api/yo", (req, res) => {
 
 //Segundo ejercicio
 app.get("/api/edad/:anio", (req, res) => {
-  const anioActual = new Date().getFullYear(); //2026
-  const anio = parseInt(req.params.anio); //2007
-
-  if(!Number.isInteger(anio) || anio < 1900 || anio > anioActual){
-    return res.status(400).json({ error: "Año invalido"});
+  const resultado = calcularEdadPorAnio(req.params.anio);
+  if (!resultado) {
+    return res.status(400).json({ error: "Año invalido" });
   }
-    res.json({ anionacimiento: anio, edad: anioActual - anio});
+  return res.json(resultado);
 });
+
+app.use("/api/productos", productosRoutes);
+app.use("/api", authMiddleware);
 
 function mountCrudRoutes(path, controller, schemas) {
   app.get(`/api/${path}`, validate(paginationQuerySchema, "query"), controller.listar);
@@ -93,6 +99,7 @@ function mountCrudRoutes(path, controller, schemas) {
   if (controller.eliminar) {
     app.delete(
       `/api/${path}/:id`,
+      soloAdmin,
       validate(schemas.idParams, "params"),
       controller.eliminar,
     );
@@ -100,7 +107,6 @@ function mountCrudRoutes(path, controller, schemas) {
 }
 
 //nivel 3
-app.use("/api/productos", productosRoutes);
 mountCrudRoutes("clientes", clientesController, clienteSchemas);
 mountCrudRoutes("roles", rolesController, rolSchemas);
 mountCrudRoutes("usuarios", usuariosController, usuarioSchemas);

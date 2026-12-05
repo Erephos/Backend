@@ -65,6 +65,75 @@ const openapi = {
                 },
             },
         },
+        "/api/auth/registro": {
+            post: {
+                tags: ["POST"],
+                summary: "Registra una cuenta",
+                requestBody: {
+                    required: true,
+                    content: {
+                        "application/json": {
+                            schema: {
+                                type: "object",
+                                required: ["nombre", "email", "password"],
+                                additionalProperties: false,
+                                properties: {
+                                    nombre: { type: "string", minLength: 3 },
+                                    email: { type: "string", format: "email", maxLength: 320 },
+                                    password: { type: "string", minLength: 8 },
+                                },
+                            },
+                        },
+                    },
+                },
+                responses: {
+                    "201": { description: "Cuenta creada y token emitido" },
+                    "400": { description: "Datos de entrada inválidos" },
+                    "409": { description: "El email ya está registrado" },
+                    "503": { description: "Autenticación no configurada" },
+                },
+            },
+        },
+        "/api/auth/login": {
+            post: {
+                tags: ["POST"],
+                summary: "Inicia sesión",
+                requestBody: {
+                    required: true,
+                    content: {
+                        "application/json": {
+                            schema: {
+                                type: "object",
+                                required: ["email", "password"],
+                                additionalProperties: false,
+                                properties: {
+                                    email: { type: "string", format: "email", maxLength: 320 },
+                                    password: { type: "string", minLength: 1 },
+                                },
+                            },
+                        },
+                    },
+                },
+                responses: {
+                    "200": { description: "Inicio de sesión correcto y token emitido" },
+                    "400": { description: "Datos de entrada inválidos" },
+                    "401": { description: "Credenciales inválidas" },
+                    "503": { description: "Autenticación no configurada" },
+                },
+            },
+        },
+        "/api/auth/perfil": {
+            get: {
+                tags: ["GET"],
+                summary: "Obtiene la cuenta asociada al token",
+                responses: {
+                    "200": { description: "Perfil de la cuenta autenticada" },
+                    "401": { description: "Token Bearer inválido o ausente" },
+                    "404": { description: "Cuenta no encontrada" },
+                    "503": { description: "Autenticación no configurada" },
+                },
+            },
+        },
         "/api/saludo": {
             get: {
                 tags: ["GET"],
@@ -310,6 +379,13 @@ const openapi = {
         }, ["socioId", "membresiaId", "monto", "metodo", "registradoPorId"])
     },
     components: {
+        securitySchemes: {
+            bearerAuth: {
+                type: "http",
+                scheme: "bearer",
+                bearerFormat: "JWT",
+            },
+        },
         schemas: {
             PaginatedProductos: {
                 type: "object",
@@ -581,5 +657,30 @@ openapi.paths["/api/pagos/{id}/anular"] = {
         },
     },
 };
+
+const publicPaths = new Set([
+    "/api/health",
+    "/api/ready",
+    "/api/auth/registro",
+    "/api/auth/register",
+    "/api/auth/login",
+    "/api/saludo",
+    "/api/yo",
+    "/api/edad/{anio}",
+]);
+for (const [path, operations] of Object.entries(openapi.paths)) {
+    for (const [method, operation] of Object.entries(operations)) {
+        if (!operation || typeof operation !== "object" || !operation.tags) continue;
+        if (publicPaths.has(path)) continue;
+        if ((path === "/api/productos" || path === "/api/productos/{id}") && method === "get") continue;
+        operation.security = [{ bearerAuth: [] }];
+        operation.responses["401"] = { description: "Token Bearer inválido o ausente" };
+        operation.responses["503"] = { description: "Autenticación no configurada" };
+        if (method === "delete") {
+            operation.responses["403"] = { description: "Se requieren permisos de administrador" };
+        }
+    }
+}
+openapi.paths["/api/auth/register"] = openapi.paths["/api/auth/registro"];
 
 module.exports = openapi;

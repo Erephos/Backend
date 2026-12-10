@@ -1,6 +1,6 @@
-const postEndpoint = (summary, properties, required) => ({
+const postEndpoint = (tag, summary, properties, required) => ({
     post: {
-        tags: ["POST"],
+        tags: [tag],
         summary,
         requestBody: {
             required: required.length > 0,
@@ -32,16 +32,22 @@ const openapi = {
         description: 'API de ejercicios y administración de un gimnasio.',
     },
     tags: [
-        { name: "GET", description: "Consultas de recursos" },
-        { name: "POST", description: "Creación de registros" },
-        { name: "PUT", description: "Reemplazo de registros" },
-        { name: "DELETE", description: "Eliminación de registros" },
-        { name: "PATCH", description: "Actualización parcial de registros" },
+        { name: "Sistema", description: "Estado y disponibilidad de la API" },
+        { name: "Autenticación", description: "Registro, inicio de sesión y perfil" },
+        { name: "Ejercicios", description: "Endpoints de ejercicios" },
+        { name: "Productos", description: "Operaciones de productos" },
+        { name: "Clientes", description: "Operaciones de clientes" },
+        { name: "Roles", description: "Operaciones de roles" },
+        { name: "Usuarios", description: "Operaciones de usuarios" },
+        { name: "Socios", description: "Operaciones de socios" },
+        { name: "Planes", description: "Operaciones de planes" },
+        { name: "Membresías", description: "Operaciones de membresías" },
+        { name: "Pagos", description: "Operaciones de pagos" },
     ],
     paths: {
         "/api/health": {
             get: {
-                tags: ["GET"],
+                tags: ["Sistema"],
                 summary: "Comprueba que la API está disponible",
                 responses: {
                     200: {
@@ -57,7 +63,7 @@ const openapi = {
         },
         "/api/ready": {
             get: {
-                tags: ["GET"],
+                tags: ["Sistema"],
                 summary: "Comprueba que la API y la base de datos están disponibles",
                 responses: {
                     "200": { description: "La base de datos está disponible" },
@@ -67,7 +73,7 @@ const openapi = {
         },
         "/api/auth/registro": {
             post: {
-                tags: ["POST"],
+                tags: ["Autenticación"],
                 summary: "Registra una cuenta",
                 requestBody: {
                     required: true,
@@ -96,7 +102,7 @@ const openapi = {
         },
         "/api/auth/login": {
             post: {
-                tags: ["POST"],
+                tags: ["Autenticación"],
                 summary: "Inicia sesión",
                 requestBody: {
                     required: true,
@@ -124,7 +130,7 @@ const openapi = {
         },
         "/api/auth/perfil": {
             get: {
-                tags: ["GET"],
+                tags: ["Autenticación"],
                 summary: "Obtiene la cuenta asociada al token",
                 responses: {
                     "200": { description: "Perfil de la cuenta autenticada" },
@@ -136,7 +142,7 @@ const openapi = {
         },
         "/api/saludo": {
             get: {
-                tags: ["GET"],
+                tags: ["Ejercicios"],
                 summary: 'Devuelve un saludo',
                 responses: { 
                     200: {
@@ -154,7 +160,7 @@ const openapi = {
         },
         "/api/yo": {
             get: {
-                tags: ["GET"],
+                tags: ["Ejercicios"],
                 summary: 'Devuelve nombre y carrera',
                 responses: {
                     200: {
@@ -173,7 +179,7 @@ const openapi = {
         },
         "/api/edad/{anio}": {
             get: {
-                tags: ["GET"],
+                tags: ["Ejercicios"],
                 summary: 'Devuelve edad de una persona según su año de nacimiento',
                 parameters: [
                     {
@@ -213,7 +219,7 @@ const openapi = {
         },
         "/api/productos": {
             get: {
-                tags: ["GET"],
+                tags: ["Productos"],
                 summary: "Lista productos paginados",
                 parameters: [
                     {
@@ -257,7 +263,7 @@ const openapi = {
                 }
             },
             post: {
-                tags: ["POST"],
+                tags: ["Productos"],
                 summary: "Crea un producto",
                 requestBody: {
                     required: true,
@@ -300,7 +306,7 @@ const openapi = {
                 description: "ID entero positivo del producto"
             }],
             get: {
-                tags: ["GET"],
+                tags: ["Productos"],
                 summary: "Obtiene un producto",
                 responses: {
                     "200": {
@@ -316,7 +322,7 @@ const openapi = {
                 }
             },
             put: {
-                tags: ["PUT"],
+                tags: ["Productos"],
                 summary: "Reemplaza todos los campos del producto",
                 requestBody: {
                     required: true,
@@ -333,7 +339,7 @@ const openapi = {
                 }
             },
             patch: {
-                tags: ["PATCH"],
+                tags: ["Productos"],
                 summary: "Actualiza uno o más campos del producto",
                 requestBody: {
                     required: true,
@@ -351,7 +357,7 @@ const openapi = {
                 }
             },
             delete: {
-                tags: ["DELETE"],
+                tags: ["Productos"],
                 summary: "Elimina un producto",
                 responses: {
                     "204": { description: "Producto eliminado" },
@@ -360,34 +366,34 @@ const openapi = {
                 }
             }
         },
-        "/api/clientes": postEndpoint("Crea un cliente", {
+        "/api/clientes": postEndpoint("Clientes", "Crea un cliente", {
             nombre: { type: "string", example: "Ana Lopez" },
             fecha: { type: "string", format: "date-time", example: "2026-12-03T08:30:00.000Z" },
             createdAt: { type: "string", format: "date-time", example: "2026-12-03T08:30:00.000Z" }
         }, ["nombre", "fecha", "createdAt"]),
-        "/api/roles": postEndpoint("Crea un rol", {
+        "/api/roles": postEndpoint("Roles", "Crea un rol", {
             nombre: { type: "string", example: "ADMIN" }
         }, ["nombre"]),
-        "/api/usuarios": postEndpoint("Crea un usuario", {
+        "/api/usuarios": postEndpoint("Usuarios", "Crea un usuario", {
             rolId: { type: "string", example: "1", description: "ID de un rol existente" }
         }, ["rolId"]),
-        "/api/socios": postEndpoint("Crea un socio", {
+        "/api/socios": postEndpoint("Socios", "Crea un socio", {
             nombre: { type: "string", maxLength: 100, example: "Ana Lopez" },
         }, ["nombre"]),
-        "/api/planes": postEndpoint("Crea un plan", {
+        "/api/planes": postEndpoint("Planes", "Crea un plan", {
             nombre: { type: "string", example: "Mensual" },
             precio: { type: "number", format: "double", example: 29.99 },
             duracionDias: { type: "integer", example: 30 },
             activo: { type: "boolean", example: true }
         }, ["nombre", "precio", "duracionDias"]),
-        "/api/membresias": postEndpoint("Crea una membresía", {
+        "/api/membresias": postEndpoint("Membresías", "Crea una membresía", {
             socioId: { type: "string", example: "1", description: "ID de un socio existente" },
             planId: { type: "string", example: "1", description: "ID de un plan existente" },
             fechaInicio: { type: "string", format: "date", example: "2026-12-03" },
             fechaFin: { type: "string", format: "date", example: "2027-01-02" },
             precioPagado: { type: "number", format: "double", example: 29.99 }
         }, ["socioId", "planId", "fechaInicio", "fechaFin", "precioPagado"]),
-        "/api/pagos": postEndpoint("Registra un pago", {
+        "/api/pagos": postEndpoint("Pagos", "Registra un pago", {
             socioId: { type: "string", example: "1", description: "ID de un socio existente" },
             membresiaId: { type: "string", example: "1", description: "ID de una membresía existente" },
             monto: { type: "number", format: "double", example: 29.99 },
@@ -486,14 +492,15 @@ const openapi = {
 };
 
 const resourceRoutes = [
-    { path: "clientes", singular: "Cliente", idType: "integer" },
-    { path: "roles", singular: "Rol", idType: "string" },
-    { path: "usuarios", singular: "Usuario", idType: "string" },
-    { path: "socios", singular: "Socio", idType: "string" },
-    { path: "planes", singular: "Plan", idType: "string" },
+    { path: "clientes", singular: "Cliente", tag: "Clientes", idType: "integer" },
+    { path: "roles", singular: "Rol", tag: "Roles", idType: "string" },
+    { path: "usuarios", singular: "Usuario", tag: "Usuarios", idType: "string" },
+    { path: "socios", singular: "Socio", tag: "Socios", idType: "string" },
+    { path: "planes", singular: "Plan", tag: "Planes", idType: "string" },
     {
         path: "membresias",
         singular: "Membresia",
+        tag: "Membresías",
         idType: "string",
         responseProperties: {
             socio: { $ref: "#/components/schemas/SocioResource" },
@@ -503,6 +510,7 @@ const resourceRoutes = [
     {
         path: "pagos",
         singular: "Pago",
+        tag: "Pagos",
         idType: "string",
         responseProperties: {
             estado: { type: "string", enum: ["REGISTRADO", "ANULADO"] },
@@ -538,7 +546,7 @@ for (const resource of resourceRoutes) {
     };
 
     collection.get = {
-        tags: ["GET"],
+        tags: [resource.tag],
         summary: `Lista ${resource.path} paginados`,
         parameters: [
             {
@@ -584,7 +592,7 @@ for (const resource of resourceRoutes) {
                 : { type: "integer", minimum: 1 },
         }],
         get: {
-            tags: ["GET"],
+            tags: [resource.tag],
             summary: `Obtiene un registro de ${resource.path}`,
             responses: {
                 "200": {
@@ -600,7 +608,7 @@ for (const resource of resourceRoutes) {
             },
         },
         delete: {
-            tags: ["DELETE"],
+            tags: [resource.tag],
             summary: `Elimina un registro de ${resource.path}`,
             responses: {
                 "204": { description: "Registro eliminado" },
@@ -612,7 +620,7 @@ for (const resource of resourceRoutes) {
 
     if (!resource.readOnly) {
         itemOperations.put = {
-            tags: ["PUT"],
+            tags: [resource.tag],
             summary: `Reemplaza un registro de ${resource.path}`,
             requestBody: {
                 required: true,
@@ -629,7 +637,7 @@ for (const resource of resourceRoutes) {
             },
         };
         itemOperations.patch = {
-            tags: ["PATCH"],
+            tags: [resource.tag],
             summary: `Actualiza parcialmente un registro de ${resource.path}`,
             requestBody: {
                 required: true,
@@ -657,7 +665,7 @@ for (const resource of resourceRoutes) {
 
 openapi.paths["/api/pagos/{id}/anular"] = {
     post: {
-        tags: ["POST"],
+        tags: ["Pagos"],
         summary: "Anula un pago registrado",
         parameters: [{
             name: "id",

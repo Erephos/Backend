@@ -2,22 +2,38 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 const openapi = require("../docs/openapi");
 
-test("Swagger groups endpoint operations by HTTP method", () => {
-  const methods = ["get", "post", "put", "delete", "patch"];
-  const counts = Object.fromEntries(methods.map((method) => [method, 0]));
+test("Swagger groups CRUD operations by resource", () => {
+  const resources = {
+    clientes: "Clientes",
+    roles: "Roles",
+    usuarios: "Usuarios",
+    socios: "Socios",
+    planes: "Planes",
+    membresias: "Membresías",
+    pagos: "Pagos",
+    productos: "Productos",
+  };
+  const collectionMethods = ["get", "post"];
+  const itemMethods = ["get", "put", "patch", "delete"];
 
-  for (const path of Object.values(openapi.paths)) {
-    for (const method of methods) {
-      if (!path[method]) continue;
-
-      counts[method] += 1;
-      assert.deepEqual(path[method].tags, [method.toUpperCase()]);
+  for (const [resource, tag] of Object.entries(resources)) {
+    for (const [path, methods] of [
+      [`/api/${resource}`, collectionMethods],
+      [`/api/${resource}/{id}`, itemMethods],
+    ]) {
+      for (const method of methods) {
+        assert.deepEqual(
+          openapi.paths[path][method].tags,
+          [tag],
+          `Expected ${method.toUpperCase()} ${path} under ${tag}`,
+        );
+      }
     }
   }
 
-  for (const method of methods) {
-    assert.ok(counts[method] >= 5, `Expected at least five ${method.toUpperCase()} endpoints`);
-  }
+  assert.deepEqual(openapi.paths["/api/health"].get.tags, ["Sistema"]);
+  assert.deepEqual(openapi.paths["/api/auth/login"].post.tags, ["Autenticación"]);
+  assert.deepEqual(openapi.paths["/api/pagos/{id}/anular"].post.tags, ["Pagos"]);
 });
 
 test("Swagger documents paginated lists and dedicated payment cancellation", () => {

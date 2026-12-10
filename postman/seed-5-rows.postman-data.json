@@ -1,6 +1,7 @@
 [
   {
     "clienteNombre": "Cliente de prueba 1",
+    "socioNombre": "Socio de prueba 1",
     "clienteFecha": "2026-12-01",
     "clienteCreatedAt": "2026-12-05T12:00:00.000Z",
     "productoNombre": "Producto de prueba 1",
@@ -18,6 +19,7 @@
   },
   {
     "clienteNombre": "Cliente de prueba 2",
+    "socioNombre": "Socio de prueba 2",
     "clienteFecha": "2026-12-02",
     "clienteCreatedAt": "2026-12-05T12:00:00.000Z",
     "productoNombre": "Producto de prueba 2",
@@ -35,6 +37,7 @@
   },
   {
     "clienteNombre": "Cliente de prueba 3",
+    "socioNombre": "Socio de prueba 3",
     "clienteFecha": "2026-12-03",
     "clienteCreatedAt": "2026-12-05T12:00:00.000Z",
     "productoNombre": "Producto de prueba 3",
@@ -52,6 +55,7 @@
   },
   {
     "clienteNombre": "Cliente de prueba 4",
+    "socioNombre": "Socio de prueba 4",
     "clienteFecha": "2026-12-04",
     "clienteCreatedAt": "2026-12-05T12:00:00.000Z",
     "productoNombre": "Producto de prueba 4",
@@ -69,6 +73,7 @@
   },
   {
     "clienteNombre": "Cliente de prueba 5",
+    "socioNombre": "Socio de prueba 5",
     "clienteFecha": "2026-12-05",
     "clienteCreatedAt": "2026-12-05T12:00:00.000Z",
     "productoNombre": "Producto de prueba 5",

@@ -226,6 +226,22 @@ const openapi = {
                         in: "query",
                         schema: { type: "integer", minimum: 1, maximum: 100, default: 20 },
                     },
+                    {
+                        name: "nombre",
+                        in: "query",
+                        schema: { type: "string", minLength: 1 },
+                        description: "Filtra por coincidencia parcial, sin distinguir mayúsculas.",
+                    },
+                    {
+                        name: "minPrecio",
+                        in: "query",
+                        schema: { type: "number", minimum: 0 },
+                    },
+                    {
+                        name: "maxPrecio",
+                        in: "query",
+                        schema: { type: "number", minimum: 0 },
+                    },
                 ],
                 responses: {
                     "200": {
@@ -355,7 +371,9 @@ const openapi = {
         "/api/usuarios": postEndpoint("Crea un usuario", {
             rolId: { type: "string", example: "1", description: "ID de un rol existente" }
         }, ["rolId"]),
-        "/api/socios": postEndpoint("Crea un socio", {}, []),
+        "/api/socios": postEndpoint("Crea un socio", {
+            nombre: { type: "string", maxLength: 100, example: "Ana Lopez" },
+        }, ["nombre"]),
         "/api/planes": postEndpoint("Crea un plan", {
             nombre: { type: "string", example: "Mensual" },
             precio: { type: "number", format: "double", example: 29.99 },
@@ -389,15 +407,23 @@ const openapi = {
         schemas: {
             PaginatedProductos: {
                 type: "object",
-                required: ["data", "page", "limit", "total"],
+                required: ["data", "meta"],
                 properties: {
                     data: {
                         type: "array",
                         items: { $ref: "#/components/schemas/Producto" },
                     },
+                    meta: { $ref: "#/components/schemas/PaginationMeta" },
+                },
+            },
+            PaginationMeta: {
+                type: "object",
+                required: ["page", "limit", "total", "totalPages"],
+                properties: {
                     page: { type: "integer", minimum: 1, example: 1 },
                     limit: { type: "integer", minimum: 1, maximum: 100, example: 20 },
                     total: { type: "integer", minimum: 0, example: 42 },
+                    totalPages: { type: "integer", minimum: 0, example: 3 },
                 },
             },
             Producto: {
@@ -463,9 +489,17 @@ const resourceRoutes = [
     { path: "clientes", singular: "Cliente", idType: "integer" },
     { path: "roles", singular: "Rol", idType: "string" },
     { path: "usuarios", singular: "Usuario", idType: "string" },
-    { path: "socios", singular: "Socio", idType: "string", readOnly: true },
+    { path: "socios", singular: "Socio", idType: "string" },
     { path: "planes", singular: "Plan", idType: "string" },
-    { path: "membresias", singular: "Membresia", idType: "string" },
+    {
+        path: "membresias",
+        singular: "Membresia",
+        idType: "string",
+        responseProperties: {
+            socio: { $ref: "#/components/schemas/SocioResource" },
+            plan: { $ref: "#/components/schemas/PlanResource" },
+        },
+    },
     {
         path: "pagos",
         singular: "Pago",
@@ -525,15 +559,13 @@ for (const resource of resourceRoutes) {
                     "application/json": {
                         schema: {
                             type: "object",
-                            required: ["data", "page", "limit", "total"],
+                            required: ["data", "meta"],
                             properties: {
                                 data: {
                                     type: "array",
                                     items: { $ref: `#/components/schemas/${schemaName}` },
                                 },
-                                page: { type: "integer", minimum: 1 },
-                                limit: { type: "integer", minimum: 1, maximum: 100 },
-                                total: { type: "integer", minimum: 0 },
+                                meta: { $ref: "#/components/schemas/PaginationMeta" },
                             },
                         },
                     },

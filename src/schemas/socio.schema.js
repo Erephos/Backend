@@ -1,7 +1,6 @@
-const { z } = require("zod");
-const { idParamsSchema } = require("./common.schema");
+const { idParamsSchema, makeCrudSchemas, requiredString } = require("./common.schema");
 
 module.exports = {
-  create: z.object({}).strict(),
+  ...makeCrudSchemas({ nombre: requiredString(100) }),
   idParams: idParamsSchema("bigint"),
 };

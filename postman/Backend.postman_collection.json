@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "c1b2f3a4-5d6e-4789-a012-3456789abcde",
     "name": "Backend - insertar 5 registros por tabla",
-    "description": "Ejecuta esta colección con el archivo seed-5-rows.postman-data.json en Collection Runner, con 5 iteraciones y en orden. Requiere la API en http://localhost:3000 y JWT_SECRET configurado. Registra una cuenta por iteración y usa su token para las solicitudes protegidas.",
+    "description": "Ejecuta esta colección con seed-5-rows.postman-data.json en Collection Runner, con 5 iteraciones y en orden. Requiere la API y JWT_SECRET. Configura adminEmail/adminPassword con una cuenta creada por npm run admin:create para las pruebas de permisos.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -19,6 +19,14 @@
     {
       "key": "baseUrl",
       "value": "http://localhost:3000"
+    },
+    {
+      "key": "adminEmail",
+      "value": ""
+    },
+    {
+      "key": "adminPassword",
+      "value": ""
     }
   ],
   "item": [
@@ -233,7 +241,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{}"
+              "raw": "{\n  \"nombre\": \"{{socioNombre}}\"\n}"
             },
             "url": "{{baseUrl}}/api/socios"
           }
@@ -368,6 +376,405 @@
               "raw": "{\n  \"socioId\": \"{{socioId}}\",\n  \"membresiaId\": \"{{membresiaId}}\",\n  \"monto\": \"{{pagoMonto}}\",\n  \"metodo\": \"{{pagoMetodo}}\",\n  \"registradoPorId\": \"{{usuarioId}}\"\n}"
             },
             "url": "{{baseUrl}}/api/pagos"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Pruebas de aceptación",
+      "item": [
+        {
+          "name": "Lista productos con filtros y metadatos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Lista productos responde 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Respuesta tiene data y meta de paginación', function () { const body = pm.response.json(); pm.expect(body.data).to.be.an('array'); ['page', 'limit', 'total', 'totalPages'].forEach(function (key) { pm.expect(body.meta).to.have.property(key); }); });",
+                  "pm.test('Se aplican nombre y rango de precio', function () { const body = pm.response.json(); body.data.forEach(function (product) { pm.expect(product.nombre.toLowerCase()).to.include(pm.iterationData.get('productoNombre').toLowerCase()); pm.expect(product.precio).to.be.within(1, 1000000); }); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/productos?page=1&limit=2&nombre={{productoNombre}}&minPrecio=1&maxPrecio=1000000"
+          }
+        },
+        {
+          "name": "Consulta producto creado",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const id = pm.collectionVariables.get('producto' + (pm.info.iteration + 1));",
+                  "if (!id) throw new Error('No se encontró el producto creado en esta iteración.');",
+                  "pm.variables.set('productoId', id);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Producto encontrado', function () { pm.response.to.have.status(200); pm.expect(String(pm.response.json().id)).to.eql(pm.variables.get('productoId')); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/productos/{{productoId}}"
+          }
+        },
+        {
+          "name": "Actualiza producto parcialmente",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const id = pm.collectionVariables.get('producto' + (pm.info.iteration + 1));",
+                  "if (!id) throw new Error('No se encontró el producto creado en esta iteración.');",
+                  "pm.variables.set('productoId', id);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('PATCH actualiza el producto', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().stock).to.eql(21); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"stock\": 21\n}"
+            },
+            "url": "{{baseUrl}}/api/productos/{{productoId}}"
+          }
+        },
+        {
+          "name": "Reemplaza producto completo",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const id = pm.collectionVariables.get('producto' + (pm.info.iteration + 1));",
+                  "if (!id) throw new Error('No se encontró el producto creado en esta iteración.');",
+                  "pm.variables.set('productoId', id);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('PUT reemplaza el producto', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().nombre).to.eql(pm.iterationData.get('productoNombre') + ' actualizado'); pm.expect(pm.response.json().stock).to.eql(25); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"{{productoNombre}} actualizado\",\n  \"precio\": 12000,\n  \"stock\": 25\n}"
+            },
+            "url": "{{baseUrl}}/api/productos/{{productoId}}"
+          }
+        },
+        {
+          "name": "Actualiza socio parcialmente",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const id = pm.collectionVariables.get('socio' + (pm.info.iteration + 1));",
+                  "if (!id) throw new Error('No se encontró el socio creado en esta iteración.');",
+                  "pm.variables.set('socioId', id);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('PATCH actualiza el nombre del socio', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().nombre).to.eql(pm.iterationData.get('socioNombre') + ' actualizado'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"{{socioNombre}} actualizado\"\n}"
+            },
+            "url": "{{baseUrl}}/api/socios/{{socioId}}"
+          }
+        },
+        {
+          "name": "Reemplaza socio completo",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const id = pm.collectionVariables.get('socio' + (pm.info.iteration + 1));",
+                  "if (!id) throw new Error('No se encontró el socio creado en esta iteración.');",
+                  "pm.variables.set('socioId', id);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('PUT reemplaza el socio', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().nombre).to.eql(pm.iterationData.get('socioNombre') + ' reemplazado'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"{{socioNombre}} reemplazado\"\n}"
+            },
+            "url": "{{baseUrl}}/api/socios/{{socioId}}"
+          }
+        },
+        {
+          "name": "Rechaza membresía con socio inexistente",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const planId = pm.collectionVariables.get('plan' + (pm.info.iteration + 1));",
+                  "if (!planId) throw new Error('No se encontró el plan creado en esta iteración.');",
+                  "pm.variables.set('planId', planId);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('La referencia inexistente se rechaza con 400', function () { pm.response.to.have.status(400); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"socioId\": \"9223372036854775807\",\n  \"planId\": \"{{planId}}\",\n  \"fechaInicio\": \"{{membresiaFechaInicio}}\",\n  \"fechaFin\": \"{{membresiaFechaFin}}\",\n  \"precioPagado\": \"{{membresiaPrecioPagado}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/membresias"
+          }
+        },
+        {
+          "name": "Consulta membresía con socio y plan",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const id = pm.collectionVariables.get('membresia' + (pm.info.iteration + 1));",
+                  "if (!id) throw new Error('No se encontró la membresía creada en esta iteración.');",
+                  "pm.variables.set('membresiaId', id);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Membresía incluye socio y plan', function () { pm.response.to.have.status(200); const body = pm.response.json(); pm.expect(body.socio).to.be.an('object'); pm.expect(body.plan).to.be.an('object'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/membresias/{{membresiaId}}"
+          }
+        },
+        {
+          "name": "Ruta protegida sin token responde 401",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "url": "{{baseUrl}}/api/clientes"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('La petición sin token devuelve 401', function () { pm.response.to.have.status(401); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Usuario común no puede eliminar producto",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const id = pm.collectionVariables.get('producto' + (pm.info.iteration + 1));",
+                  "if (!id) throw new Error('No se encontró el producto creado en esta iteración.');",
+                  "pm.variables.set('productoId', id);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('El rol común recibe 403', function () { pm.response.to.have.status(403); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/productos/{{productoId}}"
+          }
+        },
+        {
+          "name": "Inicia sesión como administrador",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Inicio de sesión de administrador correcto', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().cuenta.rol).to.eql('admin'); });",
+                  "pm.collectionVariables.set('adminToken', pm.response.json().token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/login"
+          }
+        },
+        {
+          "name": "Administrador elimina producto",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const id = pm.collectionVariables.get('producto' + (pm.info.iteration + 1));",
+                  "if (!id) throw new Error('No se encontró el producto creado en esta iteración.');",
+                  "pm.variables.set('productoId', id);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('El administrador elimina el producto', function () { pm.response.to.have.status(204); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/productos/{{productoId}}"
           }
         }
       ]

@@ -34,7 +34,7 @@ function parseListQuery(query) {
   return { page, limit, skip };
 }
 
-function createListHandler(database, model) {
+function createListHandler(database, model, options = {}) {
   return async (req, res, next) => {
     let pagination;
     try {
@@ -46,19 +46,30 @@ function createListHandler(database, model) {
       return next(err);
     }
     try {
+      const where = options.buildWhere ? options.buildWhere(req.query) : undefined;
+      const hasWhere = where && Object.keys(where).length > 0;
+      const queryOptions = {
+        skip: pagination.skip,
+        take: pagination.limit,
+        orderBy: { id: "asc" },
+        ...(hasWhere ? { where } : {}),
+        ...(options.include ? { include: options.include } : {}),
+      };
+      const countPromise = hasWhere
+        ? database[model].count({ where })
+        : database[model].count();
       const [records, total] = await Promise.all([
-        database[model].findMany({
-          skip: pagination.skip,
-          take: pagination.limit,
-          orderBy: { id: "asc" },
-        }),
-        database[model].count(),
+        database[model].findMany(queryOptions),
+        countPromise,
       ]);
       return res.status(200).json({
         data: toJsonSafe(records),
-        page: pagination.page,
-        limit: pagination.limit,
-        total,
+        meta: {
+          page: pagination.page,
+          limit: pagination.limit,
+          total,
+          totalPages: Math.ceil(total / pagination.limit),
+        },
       });
     } catch (err) {
       return next(err);
@@ -66,14 +77,17 @@ function createListHandler(database, model) {
   };
 }
 
-function listHandler(model) {
-  return createListHandler(prisma, model);
+function listHandler(model, options) {
+  return createListHandler(prisma, model, options);
 }
 
-function createHandler(model) {
+function createHandler(database, model, options = {}) {
   return async (req, res, next) => {
     try {
-      const created = await prisma[model].create({ data: req.body });
+      const created = await database[model].create({
+        data: req.body,
+        ...(options.include ? { include: options.include } : {}),
+      });
       return res.status(201).json(toJsonSafe(created));
     } catch (err) {
       return next(err);
@@ -102,10 +116,10 @@ function parseId(value, idType) {
   return id;
 }
 
-function crudHandlers(model, idType) {
+function createCrudHandlers(database, model, idType, options = {}) {
   const findId = (req) => parseId(req.params.id, idType);
   return {
-    listar: listHandler(model),
+    listar: createListHandler(database, model, options),
     obtener: async (req, res, next) => {
       let id;
       try {
@@ -114,7 +128,10 @@ function crudHandlers(model, idType) {
         return res.status(400).json({ error: err.message });
       }
       try {
-        const record = await prisma[model].findUnique({ where: { id } });
+        const record = await database[model].findUnique({
+          where: { id },
+          ...(options.include ? { include: options.include } : {}),
+        });
         if (!record) {
           return res.status(404).json({ error: "Registro no encontrado." });
         }
@@ -123,7 +140,7 @@ function crudHandlers(model, idType) {
         return next(err);
       }
     },
-    crear: createHandler(model),
+    crear: createHandler(database, model, options),
     actualizar: async (req, res, next) => {
       let id;
       try {
@@ -132,7 +149,11 @@ function crudHandlers(model, idType) {
         return res.status(400).json({ error: err.message });
       }
       try {
-        const record = await prisma[model].update({ where: { id }, data: req.body });
+        const record = await database[model].update({
+          where: { id },
+          data: req.body,
+          ...(options.include ? { include: options.include } : {}),
+        });
         return res.status(200).json(toJsonSafe(record));
       } catch (err) {
         return next(err);
@@ -146,7 +167,11 @@ function crudHandlers(model, idType) {
         return res.status(400).json({ error: err.message });
       }
       try {
-        const record = await prisma[model].update({ where: { id }, data: req.body });
+        const record = await database[model].update({
+          where: { id },
+          data: req.body,
+          ...(options.include ? { include: options.include } : {}),
+        });
         return res.status(200).json(toJsonSafe(record));
       } catch (err) {
         return next(err);
@@ -160,7 +185,7 @@ function crudHandlers(model, idType) {
         return res.status(400).json({ error: err.message });
       }
       try {
-        await prisma[model].delete({ where: { id } });
+        await database[model].delete({ where: { id } });
         return res.status(204).end();
       } catch (err) {
         return next(err);
@@ -169,9 +194,14 @@ function crudHandlers(model, idType) {
   };
 }
 
+function crudHandlers(model, idType, options = {}) {
+  return createCrudHandlers(prisma, model, idType, options);
+}
+
 module.exports = {
   InputError,
   createHandler,
+  createCrudHandlers,
   createListHandler,
   crudHandlers,
   listHandler,

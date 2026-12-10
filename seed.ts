@@ -66,7 +66,13 @@ async function main() {
     orderBy: { id: "asc" },
   });
 
-  await prisma.socio.createMany({ data: [{}, {}, {}] });
+  await prisma.socio.createMany({
+    data: [
+      { nombre: "Socio Semilla 1" },
+      { nombre: "Socio Semilla 2" },
+      { nombre: "Socio Semilla 3" },
+    ],
+  });
   const socios = await prisma.socio.findMany({
     orderBy: { id: "asc" },
   });

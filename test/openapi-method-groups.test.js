@@ -22,11 +22,32 @@ test("Swagger groups endpoint operations by HTTP method", () => {
 
 test("Swagger documents paginated lists and dedicated payment cancellation", () => {
   const productos = openapi.paths["/api/productos"].get;
-  assert.deepEqual(productos.parameters.map((parameter) => parameter.name), ["page", "limit"]);
+  assert.deepEqual(productos.parameters.map((parameter) => parameter.name), [
+    "page",
+    "limit",
+    "nombre",
+    "minPrecio",
+    "maxPrecio",
+  ]);
   assert.deepEqual(
     productos.responses["200"].content["application/json"].schema,
     { $ref: "#/components/schemas/PaginatedProductos" },
   );
+  assert.deepEqual(
+    openapi.components.schemas.PaginatedProductos.properties.meta,
+    { $ref: "#/components/schemas/PaginationMeta" },
+  );
+  assert.deepEqual(
+    openapi.components.schemas.MembresiaResource.properties.socio,
+    { $ref: "#/components/schemas/SocioResource" },
+  );
+  assert.deepEqual(
+    openapi.components.schemas.MembresiaResource.properties.plan,
+    { $ref: "#/components/schemas/PlanResource" },
+  );
+  assert.ok(openapi.paths["/api/socios/{id}"].put);
+  assert.ok(openapi.paths["/api/socios/{id}"].patch);
+  assert.deepEqual(openapi.components.schemas.SocioInput.required, ["nombre"]);
   assert.ok(openapi.paths["/api/ready"].get.responses["503"]);
 
   const cancellation = openapi.paths["/api/pagos/{id}/anular"].post;

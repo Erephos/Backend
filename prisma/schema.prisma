@@ -59,6 +59,7 @@ model Cuenta {
 
 model Socio {
   id         BigInt      @id @default(autoincrement()) @db.BigInt
+  nombre     String      @db.VarChar(100)
   pagos      Pago[]
   membresias Membresia[]
 

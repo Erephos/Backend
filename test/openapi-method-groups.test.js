@@ -81,6 +81,27 @@ test("Swagger documents paginated lists and dedicated payment cancellation", () 
   assert.deepEqual(openapi.paths["/api/productos/{id}"].delete.responses["403"], {
     description: "Se requieren permisos de administrador",
   });
+  for (const method of ["put", "patch", "delete"]) {
+    assert.deepEqual(openapi.paths["/api/membresias/{id}"][method].responses["403"], {
+      description: "Se requieren permisos de administrador",
+    });
+  }
   assert.equal(openapi.paths["/api/auth/login"].post.security, undefined);
   assert.equal(openapi.components.securitySchemes.bearerAuth.bearerFormat, "JWT");
+});
+
+test("Swagger documents membership pagination and relation/text filters", () => {
+  const parameters = openapi.paths["/api/membresias"].get.parameters;
+  assert.deepEqual(
+    parameters.map((parameter) => parameter.name),
+    ["page", "limit", "socioId", "planNombre"],
+  );
+  assert.equal(
+    parameters.find((parameter) => parameter.name === "socioId").in,
+    "query",
+  );
+  assert.equal(
+    parameters.find((parameter) => parameter.name === "planNombre").in,
+    "query",
+  );
 });

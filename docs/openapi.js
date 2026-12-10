@@ -502,6 +502,20 @@ const resourceRoutes = [
         singular: "Membresia",
         tag: "Membresías",
         idType: "string",
+        listParameters: [
+            {
+                name: "socioId",
+                in: "query",
+                description: "Filtra por el ID de un socio existente",
+                schema: { type: "string", pattern: "^[1-9][0-9]*$", example: "1" },
+            },
+            {
+                name: "planNombre",
+                in: "query",
+                description: "Filtra por coincidencia parcial en el nombre del plan",
+                schema: { type: "string", minLength: 1, maxLength: 30, example: "Mensual" },
+            },
+        ],
         responseProperties: {
             socio: { $ref: "#/components/schemas/SocioResource" },
             plan: { $ref: "#/components/schemas/PlanResource" },
@@ -559,6 +573,7 @@ for (const resource of resourceRoutes) {
                 in: "query",
                 schema: { type: "integer", minimum: 1, maximum: 100, default: 20 },
             },
+            ...(resource.listParameters || []),
         ],
         responses: {
             "200": {
@@ -716,7 +731,7 @@ for (const [path, operations] of Object.entries(openapi.paths)) {
         operation.security = [{ bearerAuth: [] }];
         operation.responses["401"] = { description: "Token Bearer inválido o ausente" };
         operation.responses["503"] = { description: "Autenticación no configurada" };
-        if (method === "delete") {
+        if (["put", "patch", "delete"].includes(method)) {
             operation.responses["403"] = { description: "Se requieren permisos de administrador" };
         }
     }

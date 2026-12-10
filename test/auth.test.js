@@ -7,7 +7,6 @@ process.env.JWT_SECRET = "test-secret";
 
 const { createAuthHandlers } = require("../src/controllers/auth.controllers");
 const authenticate = require("../src/middleware/auth");
-const soloAdmin = require("../src/middleware/solo-admin");
 const { loginSchema, registroSchema } = require("../src/schemas/auth.schema");
 const jwt = require("jsonwebtoken");
 
@@ -228,15 +227,4 @@ test("authentication middleware rejects expired tokens", () => {
 
   assert.equal(res.statusCode, 401);
   assert.deepEqual(res.body, { error: "Token inválido o expirado." });
-});
-
-test("only administrators pass the administrator authorization middleware", () => {
-  let nextCalled = false;
-  soloAdmin({ usuario: { rol: "admin" } }, response(), () => { nextCalled = true; });
-  assert.equal(nextCalled, true);
-
-  const res = response();
-  soloAdmin({ usuario: { rol: "usuario" } }, res, assert.fail);
-  assert.equal(res.statusCode, 403);
-  assert.deepEqual(res.body, { error: "Se requieren permisos de administrador." });
 });

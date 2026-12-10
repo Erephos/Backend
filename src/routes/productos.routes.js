@@ -1,7 +1,7 @@
 const express = require("express");
 const productosController = require("../controllers/productos.controllers");
 const authMiddleware = require("../middleware/auth");
-const soloAdmin = require("../middleware/solo-admin");
+const permitir = require("../middleware/permitir");
 const validate = require("../middleware/validate");
 const productoSchemas = require("../schemas/producto.schema");
 
@@ -17,6 +17,7 @@ router.post("/", authMiddleware, validate(productoSchemas.create), productosCont
 router.put(
   "/:id",
   authMiddleware,
+  permitir("admin"),
   validate(productoSchemas.idParams, "params"),
   validate(productoSchemas.update),
   productosController.actualizar,
@@ -24,6 +25,7 @@ router.put(
 router.patch(
   "/:id",
   authMiddleware,
+  permitir("admin"),
   validate(productoSchemas.idParams, "params"),
   validate(productoSchemas.patch),
   productosController.actualizarParcial,
@@ -31,7 +33,7 @@ router.patch(
 router.delete(
   "/:id",
   authMiddleware,
-  soloAdmin,
+  permitir("admin"),
   validate(productoSchemas.idParams, "params"),
   productosController.eliminar,
 );

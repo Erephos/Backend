@@ -7,7 +7,7 @@ const openapi = require("./docs/openapi.js")
 const prisma = require("./src/lib/prisma");
 const authRoutes = require("./src/routes/auth.routes");
 const authMiddleware = require("./src/middleware/auth");
-const soloAdmin = require("./src/middleware/solo-admin");
+const permitir = require("./src/middleware/permitir");
 const calcularEdadPorAnio = require("./src/lib/edad");
 const productosRoutes = require("./src/routes/productos.routes");
 const clientesController = require("./src/controllers/clientes.controllers");
@@ -73,7 +73,11 @@ app.use("/api/productos", productosRoutes);
 app.use("/api", authMiddleware);
 
 function mountCrudRoutes(path, controller, schemas) {
-  app.get(`/api/${path}`, validate(paginationQuerySchema, "query"), controller.listar);
+  app.get(
+    `/api/${path}`,
+    validate(schemas.listQuery || paginationQuerySchema, "query"),
+    controller.listar,
+  );
   app.get(
     `/api/${path}/:id`,
     validate(schemas.idParams, "params"),
@@ -83,6 +87,7 @@ function mountCrudRoutes(path, controller, schemas) {
   if (controller.actualizar) {
     app.put(
       `/api/${path}/:id`,
+      permitir("admin"),
       validate(schemas.idParams, "params"),
       validate(schemas.update),
       controller.actualizar,
@@ -91,6 +96,7 @@ function mountCrudRoutes(path, controller, schemas) {
   if (controller.actualizarParcial) {
     app.patch(
       `/api/${path}/:id`,
+      permitir("admin"),
       validate(schemas.idParams, "params"),
       validate(schemas.patch),
       controller.actualizarParcial,
@@ -99,7 +105,7 @@ function mountCrudRoutes(path, controller, schemas) {
   if (controller.eliminar) {
     app.delete(
       `/api/${path}/:id`,
-      soloAdmin,
+      permitir("admin"),
       validate(schemas.idParams, "params"),
       controller.eliminar,
     );

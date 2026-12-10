@@ -14,6 +14,7 @@ const plan = require("../src/schemas/plan.schema");
 const membresia = require("../src/schemas/membresia.schema");
 const pago = require("../src/schemas/pago.schema");
 const { paginationQuerySchema } = require("../src/schemas/common.schema");
+const { createMembresiaHandlers } = require("../src/controllers/membresias.controllers");
 const {
   createCrudHandlers,
   createListHandler,
@@ -196,6 +197,68 @@ test("product list filters validate and constrain both rows and totals", async (
     total: 0,
     totalPages: 0,
   });
+});
+
+test("membership list filters by related socio and plan name", async () => {
+  assert.equal(membresia.listQuery.safeParse({
+    page: "1",
+    limit: "5",
+    socioId: "12",
+    planNombre: "Mensual",
+  }).success, true);
+  assert.equal(membresia.listQuery.safeParse({ socioId: "0" }).success, false);
+  assert.equal(membresia.listQuery.safeParse({
+    socioId: "9223372036854775808",
+  }).success, false);
+  assert.equal(membresia.listQuery.safeParse({ planNombre: " " }).success, false);
+  assert.equal(membresia.listQuery.safeParse({ desconocido: "x" }).success, false);
+
+  let findManyArgs;
+  let countArgs;
+  const handlers = createMembresiaHandlers({
+    membresia: {
+      findMany: async (args) => {
+        findManyArgs = args;
+        return [];
+      },
+      count: async (args) => {
+        countArgs = args;
+        return 0;
+      },
+    },
+  });
+  const res = response();
+
+  await handlers.listar({
+    query: {
+      page: "9999",
+      limit: "5",
+      socioId: "12",
+      planNombre: " Mensual ",
+    },
+  }, res, assert.fail);
+
+  const where = {
+    socioId: 12n,
+    plan: {
+      is: {
+        nombre: { contains: "Mensual", mode: "insensitive" },
+      },
+    },
+  };
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(res.body, {
+    data: [],
+    meta: { page: 9999, limit: 5, total: 0, totalPages: 0 },
+  });
+  assert.deepEqual(findManyArgs, {
+    skip: 49990,
+    take: 5,
+    orderBy: { id: "asc" },
+    where,
+    include: { socio: true, plan: true },
+  });
+  assert.deepEqual(countArgs, { where });
 });
 
 test("CRUD handlers return related records when configured", async () => {

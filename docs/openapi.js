@@ -738,4 +738,241 @@ for (const [path, operations] of Object.entries(openapi.paths)) {
 }
 openapi.paths["/api/auth/register"] = openapi.paths["/api/auth/registro"];
 
+openapi.components.schemas.ApiError = {
+    type: "object",
+    required: ["error"],
+    properties: {
+        error: { type: "string", example: "Error de solicitud." },
+    },
+};
+
+openapi.components.schemas.AuthAccount = {
+    type: "object",
+    required: ["id", "nombre", "email", "rol"],
+    properties: {
+        id: { type: "string", example: "1" },
+        nombre: { type: "string", example: "Ana Lopez" },
+        email: { type: "string", format: "email", example: "ana@example.test" },
+        rol: { type: "string", example: "usuario" },
+    },
+};
+
+openapi.components.schemas.AuthResponse = {
+    type: "object",
+    required: ["cuenta", "token"],
+    properties: {
+        cuenta: { $ref: "#/components/schemas/AuthAccount" },
+        token: { type: "string", example: "<JWT_TOKEN>" },
+    },
+};
+
+openapi.components.schemas.ProfileResponse = {
+    type: "object",
+    required: ["cuenta"],
+    properties: {
+        cuenta: { $ref: "#/components/schemas/AuthAccount" },
+    },
+};
+
+openapi.components.schemas.ReadinessResponse = {
+    type: "object",
+    required: ["estado"],
+    properties: {
+        estado: {
+            type: "string",
+            enum: ["disponible", "no disponible"],
+            example: "disponible",
+        },
+    },
+};
+
+function exampleForSchema(schema, propertyName = "", visited = new Set()) {
+    if (!schema || typeof schema !== "object") return null;
+    if (schema.example !== undefined) return schema.example;
+
+    if (schema.$ref) {
+        const name = schema.$ref.split("/").pop();
+        if (visited.has(name)) return {};
+        const nextVisited = new Set(visited);
+        nextVisited.add(name);
+        return exampleForSchema(openapi.components.schemas[name], propertyName, nextVisited);
+    }
+
+    if (schema.enum) return schema.enum[0];
+    if (schema.type === "object" || schema.properties) {
+        return Object.fromEntries(
+            Object.entries(schema.properties || {}).map(([name, value]) => [
+                name,
+                exampleForSchema(value, name, visited),
+            ]),
+        );
+    }
+    if (schema.type === "array") {
+        return [exampleForSchema(schema.items, propertyName, visited)];
+    }
+    if (schema.type === "integer") return 1;
+    if (schema.type === "number") return 19.99;
+    if (schema.type === "boolean") return true;
+
+    const textExamples = {
+        email: "ana@example.test",
+        password: "Temporal-Postman-2026!",
+        nombre: "Ana Lopez",
+        nombrePlan: "Mensual",
+        motivoAnulacion: "Registro duplicado",
+        page: "1",
+        limit: "20",
+        socioId: "1",
+        planId: "1",
+        membresiaId: "1",
+        registradoPorId: "1",
+        anuladoPorId: "1",
+        fecha: "2026-12-10T12:00:00.000Z",
+        fechaInicio: "2026-12-10",
+        fechaFin: "2027-01-09",
+        fechaPago: "2026-12-10T12:00:00.000Z",
+        createdAt: "2026-12-10T12:00:00.000Z",
+        creadaEn: "2026-12-10T12:00:00.000Z",
+        anuladoEn: "2026-12-10T12:00:00.000Z",
+    };
+    if (textExamples[propertyName]) return textExamples[propertyName];
+    if (schema.format === "date") return "2026-12-10";
+    if (schema.format === "date-time") return "2026-12-10T12:00:00.000Z";
+    if (schema.format === "email") return "ana@example.test";
+    if (schema.type === "string") return "Ejemplo";
+    return null;
+}
+
+function resourceSchemaForPath(path) {
+    const match = path.match(/^\/api\/(clientes|roles|usuarios|socios|planes|membresias|pagos)(?:\/\{id\})?(?:\/anular)?$/);
+    if (!match) return undefined;
+    const resource = resourceRoutes.find((item) => item.path === match[1]);
+    return resource ? `#/components/schemas/${resource.singular}Resource` : undefined;
+}
+
+function successSchemaFor(path, method) {
+    if (["/api/auth/registro", "/api/auth/register", "/api/auth/login"].includes(path)) {
+        return "#/components/schemas/AuthResponse";
+    }
+    if (path === "/api/auth/perfil") return "#/components/schemas/ProfileResponse";
+    if (path === "/api/ready") return "#/components/schemas/ReadinessResponse";
+    if (path === "/api/health" || path === "/api/saludo" || path === "/api/yo") {
+        return undefined;
+    }
+    if (path === "/api/edad/{anio}") return undefined;
+    if (path === "/api/pagos/{id}/anular") return "#/components/schemas/PagoResource";
+    if (method === "get" && path.endsWith("}")) return resourceSchemaForPath(path);
+    if (["post", "put", "patch"].includes(method)) return resourceSchemaForPath(path);
+    return undefined;
+}
+
+function errorExample(status, path) {
+    if (path === "/api/ready" && status === 503) {
+        return { estado: "no disponible" };
+    }
+    const examples = {
+        400: {
+            error: "Datos de entrada inválidos.",
+            details: [{ field: "nombre", message: "El valor no es válido." }],
+        },
+        401: { error: "Se requiere un token Bearer." },
+        403: { error: "No tienes permisos para realizar esta acción." },
+        404: { error: "Registro no encontrado." },
+        409: { error: "Ya existe un registro con esos datos." },
+        500: { error: "Error interno del servidor." },
+        503: { error: "La autenticación no está configurada." },
+    };
+    return examples[status] || { error: "Error de solicitud." };
+}
+
+function errorSchema(status, path) {
+    if (path === "/api/ready" && status === 503) {
+        return { $ref: "#/components/schemas/ReadinessResponse" };
+    }
+    return status === 400
+        ? { $ref: "#/components/schemas/ValidationError" }
+        : { $ref: "#/components/schemas/ApiError" };
+}
+
+for (const [path, pathItem] of Object.entries(openapi.paths)) {
+    for (const [method, operation] of Object.entries(pathItem)) {
+        if (!operation || typeof operation !== "object" || !operation.tags) continue;
+
+        for (const parameter of [...(pathItem.parameters || []), ...(operation.parameters || [])]) {
+            parameter.schema ||= {};
+            if (parameter.schema.example === undefined) {
+                parameter.schema.example = exampleForSchema(parameter.schema, parameter.name);
+            }
+        }
+
+        if (operation.requestBody) {
+            for (const media of Object.values(operation.requestBody.content || {})) {
+                if (media.example === undefined && media.examples === undefined) {
+                    media.example = exampleForSchema(media.schema);
+                }
+            }
+        }
+
+        operation.responses ||= {};
+        const hasInput = Boolean(operation.requestBody);
+        const hasParameters = Boolean(pathItem.parameters?.length || operation.parameters?.length);
+        if ((hasInput || hasParameters) && !operation.responses["400"]) {
+            operation.responses["400"] = {
+                description: "Datos de entrada o parámetros inválidos",
+            };
+        }
+        if (!operation.responses["500"]) {
+            operation.responses["500"] = { description: "Error interno del servidor" };
+        }
+
+        const resourceSchema = successSchemaFor(path, method);
+        for (const [statusText, response] of Object.entries(operation.responses)) {
+            const status = Number(statusText);
+            if (status >= 400) {
+                if (response.$ref) {
+                    const responseName = response.$ref.split("/").pop();
+                    const referenced = openapi.components.responses[responseName];
+                    if (referenced) {
+                        operation.responses[statusText] = { ...referenced };
+                    }
+                }
+                const documentedResponse = operation.responses[statusText];
+                documentedResponse.content ||= {
+                    "application/json": {
+                        schema: errorSchema(status, path),
+                        example: errorExample(status, path),
+                    },
+                };
+                for (const media of Object.values(documentedResponse.content)) {
+                    media.example ||= errorExample(status, path);
+                    media.schema ||= errorSchema(status, path);
+                }
+                continue;
+            }
+            if (status < 200 || status >= 300 || status === 204) continue;
+
+            response.content ||= { "application/json": {} };
+            const media = response.content["application/json"] || Object.values(response.content)[0];
+            if (media && !media.schema && resourceSchema) {
+                media.schema = { $ref: resourceSchema };
+            }
+            if (media && media.example === undefined && media.examples === undefined) {
+                media.example = media.schema
+                    ? exampleForSchema(media.schema)
+                    : path === "/api/ready"
+                        ? { estado: status === 200 ? "disponible" : "no disponible" }
+                        : path === "/api/health"
+                            ? { estado: "ok" }
+                            : path === "/api/saludo"
+                                ? { mensaje: "Hola desde mi API" }
+                                : path === "/api/yo"
+                                    ? { nombre: "ximena lozada escobar", carrera: "Ing. de software" }
+                                    : path === "/api/edad/{anio}"
+                                        ? { anionacimiento: 2006, edad: 20 }
+                                        : {};
+            }
+        }
+    }
+}
+
 module.exports = openapi;

@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "c1b2f3a4-5d6e-4789-a012-3456789abcde",
     "name": "Backend - insertar 5 registros por tabla",
-    "description": "Ejecuta esta colección con seed-5-rows.postman-data.json en Collection Runner, con 5 iteraciones y en orden. Requiere la API y JWT_SECRET. Configura adminEmail/adminPassword con una cuenta creada por npm run admin:create para las pruebas de permisos.",
+    "description": "Importa también Backend-Local.postman_environment.json o Backend-Render.postman_environment.json. Ejecuta con seed-5-rows.postman-data.json en Collection Runner, con 5 iteraciones y en orden. Configura adminEmail/adminPassword en el entorno seleccionado con una cuenta creada por npm run admin:create para las pruebas de permisos. La colección crea datos y no los elimina.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -10,7 +10,7 @@
     "bearer": [
       {
         "key": "token",
-        "value": "{{authToken}}",
+        "value": "{{tokenUsuario}}",
         "type": "string"
       }
     ]
@@ -42,7 +42,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Cuenta creada', function () { pm.response.to.have.status(201); });",
-                  "pm.collectionVariables.set('authToken', pm.response.json().token);"
+                  "pm.collectionVariables.set('usuarioEmail', pm.response.json().cuenta.email);"
                 ]
               }
             }
@@ -63,6 +63,70 @@
               "raw": "{\n  \"nombre\": \"{{clienteNombre}}\",\n  \"email\": \"postman-{{$guid}}@example.test\",\n  \"password\": \"Temporal-Postman-2026!\"\n}"
             },
             "url": "{{baseUrl}}/api/auth/registro"
+          }
+        },
+        {
+          "name": "Inicia sesión como usuario y guarda tokenUsuario",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Inicio de sesión de usuario correcto', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().cuenta.rol).to.eql('usuario'); });",
+                  "pm.collectionVariables.set('tokenUsuario', pm.response.json().token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{usuarioEmail}}\",\n  \"password\": \"Temporal-Postman-2026!\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/login"
+          }
+        },
+        {
+          "name": "Inicia sesión como administrador",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Inicio de sesión de administrador correcto', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().cuenta.rol).to.eql('admin'); });",
+                  "pm.collectionVariables.set('tokenAdmin', pm.response.json().token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/login"
           }
         }
       ]
@@ -404,6 +468,103 @@
           }
         },
         {
+          "name": "Lista membresías filtradas, paginadas y con relaciones",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const i = pm.info.iteration + 1;",
+                  "const socioId = pm.collectionVariables.get('socio' + i);",
+                  "const planNombre = pm.iterationData.get('planNombre');",
+                  "if (!socioId || !planNombre) throw new Error('Falta el socio o el filtro de plan de esta iteración. Ejecuta la colección en orden.');",
+                  "pm.variables.set('filtroSocioId', socioId);",
+                  "pm.variables.set('filtroPlanNombre', planNombre);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "pm.test('Membresías responde 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('La respuesta contiene data y meta', function () { pm.expect(body.data).to.be.an('array'); pm.expect(body.meta).to.be.an('object'); });",
+                  "pm.test('Meta incluye page, limit, total y totalPages', function () { ['page', 'limit', 'total', 'totalPages'].forEach(function (key) { pm.expect(body.meta).to.have.property(key); }); });",
+                  "pm.test('Se respeta page=1 y limit=5', function () { pm.expect(body.meta.page).to.eql(1); pm.expect(body.meta.limit).to.eql(5); });",
+                  "pm.test('La página no excede el límite solicitado', function () { pm.expect(body.data.length).to.be.at.most(5); });",
+                  "pm.test('Los filtros encuentran la membresía de prueba', function () { pm.expect(body.data.length).to.be.above(0); });",
+                  "pm.test('El filtro por socio se aplica', function () { body.data.forEach(function (item) { pm.expect(String(item.socioId)).to.eql(pm.variables.get('filtroSocioId')); }); });",
+                  "pm.test('El filtro de texto del plan se aplica sin distinguir mayúsculas', function () { const term = pm.variables.get('filtroPlanNombre').toLowerCase(); body.data.forEach(function (item) { pm.expect(item.plan.nombre.toLowerCase()).to.include(term); }); });",
+                  "pm.test('Cada membresía incluye socio y plan', function () { body.data.forEach(function (item) { pm.expect(item.socio).to.be.an('object'); pm.expect(item.plan).to.be.an('object'); pm.expect(String(item.socio.id)).to.eql(pm.variables.get('filtroSocioId')); }); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/membresias?page=1&limit=5&socioId={{filtroSocioId}}&planNombre={{filtroPlanNombre}}"
+          }
+        },
+        {
+          "name": "Acepta el límite máximo de 100 membresías",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('El límite máximo responde 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Meta confirma limit=100', function () { pm.expect(pm.response.json().meta.limit).to.eql(100); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/membresias?page=1&limit=100"
+          }
+        },
+        {
+          "name": "Página inexistente devuelve data vacío",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('La página fuera de rango no genera error', function () { pm.response.to.have.status(200); });",
+                  "pm.test('La página fuera de rango devuelve data vacío', function () { const body = pm.response.json(); pm.expect(body.data).to.be.an('array').that.is.empty; pm.expect(body.meta.page).to.eql(9999); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/membresias?page=9999&limit=5"
+          }
+        },
+        {
+          "name": "Membresía inexistente responde 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('La membresía inexistente responde 404', function () { pm.response.to.have.status(404); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/membresias/9223372036854775807"
+          }
+        },
+        {
           "name": "Consulta producto creado",
           "event": [
             {
@@ -457,6 +618,16 @@
             }
           ],
           "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAdmin}}",
+                  "type": "string"
+                }
+              ]
+            },
             "method": "PATCH",
             "header": [
               {
@@ -496,6 +667,16 @@
             }
           ],
           "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAdmin}}",
+                  "type": "string"
+                }
+              ]
+            },
             "method": "PUT",
             "header": [
               {
@@ -535,6 +716,16 @@
             }
           ],
           "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAdmin}}",
+                  "type": "string"
+                }
+              ]
+            },
             "method": "PATCH",
             "header": [
               {
@@ -574,6 +765,16 @@
             }
           ],
           "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAdmin}}",
+                  "type": "string"
+                }
+              ]
+            },
             "method": "PUT",
             "header": [
               {
@@ -657,13 +858,13 @@
           }
         },
         {
-          "name": "Ruta protegida sin token responde 401",
+          "name": "Lista de membresías sin token responde 401",
           "request": {
             "auth": {
               "type": "noauth"
             },
             "method": "GET",
-            "url": "{{baseUrl}}/api/clientes"
+            "url": "{{baseUrl}}/api/membresias"
           },
           "event": [
             {
@@ -678,16 +879,16 @@
           ]
         },
         {
-          "name": "Usuario común no puede eliminar producto",
+          "name": "Usuario común no puede eliminar membresía",
           "event": [
             {
               "listen": "prerequest",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "const id = pm.collectionVariables.get('producto' + (pm.info.iteration + 1));",
-                  "if (!id) throw new Error('No se encontró el producto creado en esta iteración.');",
-                  "pm.variables.set('productoId', id);"
+                  "const id = pm.collectionVariables.get('membresia' + (pm.info.iteration + 1));",
+                  "if (!id) throw new Error('No se encontró la membresía creada en esta iteración.');",
+                  "pm.variables.set('membresiaId', id);"
                 ]
               }
             },
@@ -703,39 +904,7 @@
           ],
           "request": {
             "method": "DELETE",
-            "url": "{{baseUrl}}/api/productos/{{productoId}}"
-          }
-        },
-        {
-          "name": "Inicia sesión como administrador",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Inicio de sesión de administrador correcto', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().cuenta.rol).to.eql('admin'); });",
-                  "pm.collectionVariables.set('adminToken', pm.response.json().token);"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "auth": {
-              "type": "noauth"
-            },
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}"
-            },
-            "url": "{{baseUrl}}/api/auth/login"
+            "url": "{{baseUrl}}/api/membresias/{{membresiaId}}"
           }
         },
         {
@@ -768,7 +937,7 @@
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{adminToken}}",
+                  "value": "{{tokenAdmin}}",
                   "type": "string"
                 }
               ]

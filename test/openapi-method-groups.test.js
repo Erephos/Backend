@@ -78,16 +78,100 @@ test("Swagger documents paginated lists and dedicated payment cancellation", () 
   ]);
   assert.equal(openapi.paths["/api/productos"].get.security, undefined);
   assert.deepEqual(openapi.paths["/api/productos"].post.security, [{ bearerAuth: [] }]);
-  assert.deepEqual(openapi.paths["/api/productos/{id}"].delete.responses["403"], {
-    description: "Se requieren permisos de administrador",
-  });
+  assert.equal(
+    openapi.paths["/api/productos/{id}"].delete.responses["403"].description,
+    "Se requieren permisos de administrador",
+  );
+  assert.deepEqual(
+    openapi.paths["/api/productos/{id}"].delete.responses["403"].content[
+      "application/json"
+    ].example,
+    { error: "No tienes permisos para realizar esta acción." },
+  );
   for (const method of ["put", "patch", "delete"]) {
-    assert.deepEqual(openapi.paths["/api/membresias/{id}"][method].responses["403"], {
-      description: "Se requieren permisos de administrador",
-    });
+    assert.equal(
+      openapi.paths["/api/membresias/{id}"][method].responses["403"].description,
+      "Se requieren permisos de administrador",
+    );
   }
   assert.equal(openapi.paths["/api/auth/login"].post.security, undefined);
   assert.equal(openapi.components.securitySchemes.bearerAuth.bearerFormat, "JWT");
+});
+
+test("Swagger operations document request/success examples and error responses", () => {
+  const methods = new Set(["get", "post", "put", "patch", "delete"]);
+
+  for (const [path, pathItem] of Object.entries(openapi.paths)) {
+    for (const [method, operation] of Object.entries(pathItem)) {
+      if (!methods.has(method)) continue;
+
+      assert.ok(operation.responses["500"], `${method.toUpperCase()} ${path} documents 500`);
+      assert.ok(
+        Object.keys(operation.responses).some((status) => Number(status) >= 400),
+        `${method.toUpperCase()} ${path} documents an error response`,
+      );
+
+      for (const [status, response] of Object.entries(operation.responses)) {
+        if (Number(status) >= 400) {
+          assert.ok(
+            response.content?.["application/json"]?.example,
+            `${method.toUpperCase()} ${path} ${status} has an error example`,
+          );
+        }
+        if (Number(status) >= 200 && Number(status) < 300 && status !== "204") {
+          assert.ok(
+            Object.values(response.content || {}).some(
+              (media) => media.example !== undefined || media.examples !== undefined,
+            ),
+            `${method.toUpperCase()} ${path} ${status} has a success example`,
+          );
+        }
+      }
+
+      if (operation.requestBody) {
+        assert.ok(
+          Object.values(operation.requestBody.content || {}).some(
+            (media) => media.example !== undefined || media.examples !== undefined,
+          ),
+          `${method.toUpperCase()} ${path} has a request example`,
+        );
+      }
+    }
+  }
+});
+
+test("Swagger protects all non-public operations and documents permission errors", () => {
+  const publicPaths = new Set([
+    "/api/health",
+    "/api/ready",
+    "/api/auth/registro",
+    "/api/auth/register",
+    "/api/auth/login",
+    "/api/saludo",
+    "/api/yo",
+    "/api/edad/{anio}",
+  ]);
+  const methods = new Set(["get", "post", "put", "patch", "delete"]);
+
+  for (const [path, pathItem] of Object.entries(openapi.paths)) {
+    for (const [method, operation] of Object.entries(pathItem)) {
+      if (!methods.has(method)) continue;
+      const isPublicRead = path.startsWith("/api/productos") && method === "get";
+      const shouldBeProtected = !publicPaths.has(path) && !isPublicRead;
+      assert.equal(
+        Boolean(operation.security?.some((scheme) => scheme.bearerAuth)),
+        shouldBeProtected,
+        `${method.toUpperCase()} ${path} has correct security`,
+      );
+      if (shouldBeProtected) {
+        assert.ok(operation.responses["401"], `${method.toUpperCase()} ${path} documents 401`);
+        assert.ok(operation.responses["503"], `${method.toUpperCase()} ${path} documents 503`);
+      }
+      if (["put", "patch", "delete"].includes(method) && shouldBeProtected) {
+        assert.ok(operation.responses["403"], `${method.toUpperCase()} ${path} documents 403`);
+      }
+    }
+  }
 });
 
 test("Swagger documents membership pagination and relation/text filters", () => {

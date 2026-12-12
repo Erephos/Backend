@@ -59,20 +59,27 @@ desde el registro público. Elimina las variables temporales después de usarlo.
 ## Cargar datos de prueba con Postman
 
 1. Importa `postman/Backend.postman_collection.json` en Postman.
-2. Abre **Collection Runner**, selecciona la colección y carga
-   `postman/seed-5-rows.postman-data.json` como archivo de datos.
-3. Configura las variables de colección `adminEmail` y `adminPassword` con las
-   credenciales creadas por `npm run admin:create`.
-4. Ejecuta las 5 iteraciones en orden. Se crearán 5 registros por cada tabla,
-   incluida `cuentas`; la colección registra una cuenta por iteración y reutiliza
-   su token, captura los IDs relacionados y ejecuta pruebas de filtros,
-   paginación, relaciones, CRUD, referencias inválidas y permisos 401/403.
+2. Importa `postman/Backend-Local.postman_environment.json` y
+   `postman/Backend-Render.postman_environment.json`. En el entorno Render,
+   reemplaza `baseUrl` con la URL real del servicio.
+3. En el entorno que vayas a usar, configura `adminEmail` y `adminPassword`
+   con una cuenta creada por `npm run admin:create`. No exportes esos valores
+   con credenciales reales al repositorio.
+4. Abre **Collection Runner**, selecciona la colección y carga
+   `postman/seed-5-rows.postman-data.json` como archivo de datos. Ejecuta las
+   5 iteraciones en orden.
 
-La colección apunta por defecto a `http://localhost:3000`; cambia la variable
-`baseUrl` si el servidor usa otra dirección. La carga agrega datos y no limpia
-registros existentes. Para la evidencia final, configura `baseUrl` con la URL
-del servicio Render y conserva el resultado exitoso del Runner; la ejecución
-local por sí sola no acredita el despliegue.
+La colección registra e inicia sesión con una cuenta de prueba por iteración,
+guarda los tokens `tokenUsuario` y `tokenAdmin`, captura los IDs relacionados y
+prueba paginación, filtros, relaciones, validación, respuestas 401/403/404 y
+operaciones CRUD. Incluye pruebas de membresías con filtros por socio y por
+nombre parcial del plan, y verifica que la respuesta incluya ambas relaciones.
+
+El Runner agrega datos y no limpia registros existentes. En Render, ejecútalo
+solo contra una base de pruebas y evita repetirlo sobre la misma base sin
+revisar los registros anteriores. Para la evidencia, selecciona el entorno
+Render y conserva una captura del Runner con todas las pruebas verdes; una
+ejecución local no acredita el despliegue.
 
 ## Rutas
 
